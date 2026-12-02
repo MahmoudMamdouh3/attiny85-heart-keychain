@@ -1,0 +1,25 @@
+# OS artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Arduino build outputs
+build/
+*.hex
+*.elf
+*.bin
+*.eep
+*.lst
+*.map
+*.sym

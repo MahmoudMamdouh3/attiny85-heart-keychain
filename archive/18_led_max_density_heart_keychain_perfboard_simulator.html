@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>18-LED Max-Density Heart Keychain Perfboard Simulator</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+          },
+          colors: {
+            labBg: '#070a10',
+            labSurface: '#0f141e',
+            labCard: '#141b29',
+            labBorder: '#232e42',
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* Hardware Lab Background Grid & Ambient Bloom */
+    body {
+      background-color: #070a10;
+      background-image:
+        radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px),
+        radial-gradient(circle at 15% 10%, rgba(255, 15, 115, 0.08), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(16, 185, 129, 0.07), transparent 45%);
+      background-size: 20px 20px, 100% 100%, 100% 100%;
+    }
+
+    /* High-craft Range Sliders */
+    input[type="range"].lab-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #f8fafc;
+      border: 2px solid #090d16;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.7);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+    input[type="range"].lab-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #f8fafc;
+      border: 2px solid #090d16;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.7);
+    }
+
+    /* Interactive SVG parts */
+    .svg-interactive {
+      cursor: pointer;
+      transition: filter 0.14s ease, opacity 0.14s ease;
+    }
+    .svg-interactive:hover {
+      filter: brightness(1.16);
+    }
+
+    /* Animated Highlight Ring */
+    @keyframes padPulse {
+      0%, 100% { stroke-opacity: 1; transform: scale(1); }
+      50% { stroke-opacity: 0.4; transform: scale(1.12); }
+    }
+    .pad-highlight {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: padPulse 1.3s ease-in-out infinite;
+    }
+
+    /* Subtle dark scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #0a0e17; }
+    ::-webkit-scrollbar-thumb { background: #26334a; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b4f73; }
+  </style>
+</head>
+<body class="text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP HARDWARE WORKBENCH NAVIGATION BAR                                 -->
+  <!-- ===================================================================== -->
+  <header class="border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-[1400px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand & Hardware Spec Title -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 border border-pink-500/45 flex items-center justify-center shadow-[0_0_20px_rgba(255,15,115,0.35)] shrink-0">
+          <svg class="w-5 h-5 text-pink-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
+            18-LED Max-Density Heart Keychain Perfboard Simulator
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              4×6 cm · 14×20 · 2.54mm
+            </span>
+          </h1>
+          <p class="text-xs text-slate-400">
+            Zero-Collision 2×2 Splayed WS2812D-F5 · Centered ATtiny85 DIP-8 · Concentric Trace &amp; Clearance Lab
+          </p>
+        </div>
+      </div>
+
+      <!-- Density Comparison Toggle + View Mode Switcher -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- 18-LED vs 12-LED Layout Toggle -->
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800" role="group" aria-label="LED Density Comparison">
+          <button id="btnDensity18" data-density="18" class="density-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-pink-600 text-white shadow-sm">
+            18 LEDs (MAX)
+          </button>
+          <button id="btnDensity12" data-density="12" class="density-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
+            12 LEDs (Original)
+          </button>
+        </div>
+
+        <!-- View Mode Switcher -->
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800" role="tablist" aria-label="Perfboard Layer View">
+          <button id="btnViewFront" data-view="front" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm">
+            Front (Components)
+          </button>
+          <button id="btnViewBack" data-view="back" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
+            Back (Mirrored Solder)
+          </button>
+          <button id="btnViewXray" data-view="xray" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
+            X-Ray (Both Layers)
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification (replaces alert/confirm) -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-pink-500/50 text-xs font-medium text-slate-100 shadow-2xl flex items-center gap-2 backdrop-blur-md">
+      <span class="w-2 h-2 rounded-full bg-pink-400"></span>
+      <span id="toastText">Copied!</span>
+    </div>
+  </div>
+
+  <!-- Floating Live Hover Tooltip on Perfboard -->
+  <div id="hoverTooltip" class="fixed z-40 pointer-events-none hidden max-w-[270px] rounded-xl bg-slate-950/95 border border-slate-700/90 px-3 py-2.5 shadow-2xl backdrop-blur-md text-xs">
+    <div class="flex items-center justify-between gap-2 mb-1">
+      <span id="ttTitle" class="font-bold text-white">LED 0 (Bottom Tip)</span>
+      <span id="ttCoord" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">07Q–08R</span>
+    </div>
+    <div id="ttBody" class="space-y-1 text-[11px] text-slate-300"></div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN 2-COLUMN HARDWARE WORKBENCH                                      -->
+  <!-- ===================================================================== -->
+  <main class="max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
+
+    <!-- LEFT COLUMN (7/12): Perfboard Stage, Layer Toggles & Pinout Inspector -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+
+      <!-- Trace Layers & Mechanical Clearance Bar -->
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Trace &amp; Clearance Layers</span>
+            <span id="viewOrientationBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700">
+              Front · Cols 01 → 14
+            </span>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none px-2 py-1 rounded-lg hover:bg-slate-800/80">
+            <input id="toggleLedNumbers" type="checkbox" checked class="accent-pink-500 rounded cursor-pointer" />
+            <span>Show LED Indices</span>
+          </label>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <!-- VCC Inner Ring -->
+          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-red-500/45 cursor-pointer select-none transition">
+            <input id="layerVcc" type="checkbox" checked class="accent-red-500 w-3.5 h-3.5 cursor-pointer shrink-0" />
+            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444] shrink-0"></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">VCC Inner<span class="block text-[10px] text-slate-400 font-mono">Red Ring</span></span>
+          </label>
+          <!-- GND Outer Ring -->
+          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-sky-400/45 cursor-pointer select-none transition">
+            <input id="layerGnd" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8] shrink-0"></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">GND Outer<span class="block text-[10px] text-slate-400 font-mono">Cyan Ring</span></span>
+          </label>
+          <!-- Data Chain -->
+          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-amber-400/45 cursor-pointer select-none transition">
+            <input id="layerData" type="checkbox" checked class="accent-amber-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b] shrink-0"></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">Data Chain<span id="dataRangeLabel" class="block text-[10px] text-slate-400 font-mono">0 → 17</span></span>
+          </label>
+          <!-- Control & Power -->
+          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-purple-400/45 cursor-pointer select-none transition">
+            <input id="layerCtrl" type="checkbox" checked class="accent-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+            <span class="w-2.5 h-2.5 rounded-full bg-purple-400 shadow-[0_0_8px_#a855f7] shrink-0"></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">Ctrl &amp; PWR<span class="block text-[10px] text-slate-400 font-mono">SW / BTN</span></span>
+          </label>
+          <!-- Clearance Overlay -->
+          <label class="col-span-2 sm:col-span-1 flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-emerald-400/50 cursor-pointer select-none transition">
+            <input id="layerClearance" type="checkbox" class="accent-emerald-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0"></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">Clearance<span class="block text-[10px] text-slate-400 font-mono">mm / Stagger</span></span>
+          </label>
+        </div>
+
+        <!-- Mechanical Clearance Stagger Banner (shown when Clearance Overlay is toggled ON) -->
+        <div id="clearanceBanner" class="hidden mt-3 p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-xs text-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <span class="font-bold text-emerald-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              Mechanical Rim-Kiss Analysis &amp; 1 mm Alternating-Height Stagger Technique
+            </span>
+            <div class="flex items-center gap-2 font-mono text-[10px]">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">5.68 mm Rim-Kiss (Stagger)</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">7.18–7.62 mm Open</span>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-relaxed">
+            A 5 mm WS2812D-F5 LED has a ~5.8 mm bottom flange lip. On the <strong class="text-amber-300">5.68 mm</strong> diagonal pairs (<span class="font-mono text-slate-200">1–2–3–4–5</span>, <span class="font-mono text-slate-200">7–8</span>, <span class="font-mono text-slate-200">10–11</span>, <span class="font-mono text-slate-200">13–14–15–16–17</span>), flanges kiss by ~0.12 mm. <strong class="text-white">Zero sanding needed:</strong> seat <strong class="text-emerald-300">Even LEDs</strong> flush against the PCB (<span class="font-mono">0 mm</span>) and raise <strong class="text-amber-300">Odd LEDs</strong> by <span class="font-mono">+1.0 mm</span> (a single cardstock shim while soldering) so the upper flange overlaps cleanly over its neighbor's tapered dome!
+          </p>
+        </div>
+      </div>
+
+      <!-- Authentic Interactive 14x20 Portrait Perfboard SVG Stage -->
+      <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3 sm:p-5 shadow-2xl relative flex flex-col items-center justify-center overflow-hidden">
+        <!-- Quick Board Interaction Bar -->
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2 px-1">
+          <span>
+            Click <strong class="text-slate-200">Slide Switch (01S–03S)</strong> for Power · Click <strong class="text-slate-200">Button (12R–14T)</strong> for Pattern / Double-Click for Color
+          </span>
+          <span id="coordReadout" class="font-mono text-emerald-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+            Hover pad to inspect
+          </span>
+        </div>
+
+        <div class="w-full max-w-[500px] mx-auto select-none">
+          <svg id="perfboardSvg" viewBox="0 0 520 795" class="w-full h-auto block drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)]" aria-label="14x20 Portrait Perfboard Interactive Renderer">
+            <defs>
+              <!-- Authentic double-sided green FR4 solder mask -->
+              <linearGradient id="pcbBaseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#0b6138" />
+                <stop offset="50%" stop-color="#074d2c" />
+                <stop offset="100%" stop-color="#04371f" />
+              </linearGradient>
+              <!-- Fiberglass weave micro-texture -->
+              <pattern id="pcbWeave" width="8" height="8" patternUnits="userSpaceOnUse">
+                <path d="M 0 4 L 8 4 M 4 0 L 4 8" stroke="#10b981" stroke-opacity="0.06" stroke-width="0.7" />
+              </pattern>
+              <!-- Tinned / HASL circular copper pad -->
+              <radialGradient id="padRingGrad" cx="35%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#f8ecc2" />
+                <stop offset="45%" stop-color="#d5b66e" />
+                <stop offset="85%" stop-color="#a28542" />
+                <stop offset="100%" stop-color="#695324" />
+              </radialGradient>
+              <!-- Shiny silver solder joint fillet (Back View) -->
+              <radialGradient id="solderGrad" cx="35%" cy="30%" r="65%">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="35%" stop-color="#e2e8f0" />
+                <stop offset="78%" stop-color="#94a3b8" />
+                <stop offset="100%" stop-color="#475569" />
+              </radialGradient>
+              <!-- Brushed stainless metal for keychain ring & spring -->
+              <linearGradient id="silverMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f8fafc" />
+                <stop offset="38%" stop-color="#cbd5e1" />
+                <stop offset="68%" stop-color="#64748b" />
+                <stop offset="100%" stop-color="#e2e8f0" />
+              </linearGradient>
+              <!-- Coin cell brushed steel -->
+              <radialGradient id="coinCellGrad" cx="38%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#f1f5f9" />
+                <stop offset="55%" stop-color="#94a3b8" />
+                <stop offset="100%" stop-color="#475569" />
+              </radialGradient>
+              <!-- Dark matte epoxy IC body -->
+              <linearGradient id="icBodyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#222936" />
+                <stop offset="50%" stop-color="#141821" />
+                <stop offset="100%" stop-color="#0b0e14" />
+              </linearGradient>
+              <!-- Milky diffused 5mm LED dome (OFF state) -->
+              <radialGradient id="ledOffDome" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.96" />
+                <stop offset="55%" stop-color="#cbd5e1" stop-opacity="0.9" />
+                <stop offset="100%" stop-color="#94a3b8" stop-opacity="0.94" />
+              </radialGradient>
+              <!-- Luminous optical LED bloom filter -->
+              <filter id="ledHaloFilter" x="-140%" y="-140%" width="380%" height="380%">
+                <feGaussianBlur stdDeviation="11" result="blurWide" />
+                <feGaussianBlur stdDeviation="3.8" result="blurTight" />
+                <feMerge>
+                  <feMergeNode in="blurWide" />
+                  <feMergeNode in="blurTight" />
+                </feMerge>
+              </filter>
+              <!-- Crisp trace glow -->
+              <filter id="traceGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="1.6" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <!-- Component drop shadow -->
+              <filter id="compShadow" x="-30%" y="-30%" width="160%" height="160%">
+                <feDropShadow dx="1.5" dy="2.8" stdDeviation="2.4" flood-color="#000000" flood-opacity="0.58" />
+              </filter>
+            </defs>
+
+            <!-- Ordered SVG Layer Stack -->
+            <g id="layerKeychain"></g>
+            <g id="layerPcbSubstrate"></g>
+            <g id="layerHolesAndSilkscreen"></g>
+            <g id="layerBackPowerStage"></g>
+            <g id="layerTracesBack"></g>
+            <g id="layerComponentsFront"></g>
+            <g id="layerClearanceOverlay" style="pointer-events: none;"></g>
+            <g id="layerLedGlows" style="pointer-events: none;"></g>
+            <g id="layerSelectionHighlights" style="pointer-events: none;"></g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Detailed Pinned / Live Component & Pinout Inspector Card -->
+      <div class="rounded-2xl bg-slate-900/95 border border-slate-800 p-4 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-pink-500 shadow-[0_0_8px_#ec4899]"></span>
+            <h2 id="inspTitle" class="text-sm font-bold text-white">Component &amp; Pinout Inspector</h2>
+            <span id="inspCoordBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 border border-slate-700">
+              Hover or click any LED / part
+            </span>
+          </div>
+          <button id="btnClearPin" class="hidden text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+            Unlock Selection
+          </button>
+        </div>
+        <p id="inspSummary" class="text-xs text-slate-300 leading-relaxed mb-3">
+          Hover any of the <strong class="text-white">18 WS2812D-F5 LEDs</strong>, <strong class="text-white">ATtiny85</strong>, <strong class="text-white">330Ω resistor</strong>, <strong class="text-white">slide switch</strong>, <strong class="text-white">tactile button</strong>, or <strong class="text-white">back power stage</strong> to inspect exact 2×2 hole coordinates, pin roles, and neighbor spacing in mm. Click a part to pin its pinout.
+        </p>
+        <div id="inspPinGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+          <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[11px] font-mono text-emerald-400 font-semibold mb-0.5">Zero Shared 2×2 Holes</div>
+            <p class="text-[11px] text-slate-400 leading-snug">All 18 LEDs (72 total legs), ATtiny85 (8 legs), 330Ω resistor (2 legs), slide switch (3 legs), and button (4 legs) occupy completely disjoint pads on the 280-hole grid.</p>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="text-[11px] font-mono text-pink-400 font-semibold mb-0.5">Symmetrical Indexing (i ↔ 18 − i)</div>
+            <p class="text-[11px] text-slate-400 leading-snug">LED 0 sits at the exact Bottom Tip (<span class="font-mono text-slate-200">07Q–08R</span>) and LED 9 sits at the Top Dip (<span class="font-mono text-slate-200">07E–08F</span>), making Symmetric Fill &amp; Twin Comets effortless in code.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN (5/12): Power Safety Telemetry + Interactive Lab Tabs -->
+    <aside class="lg:col-span-5 flex flex-col gap-4">
+
+      <!-- 1. ALWAYS-VISIBLE LIVE POWER, BRIGHTNESS & CURRENT SAFETY MONITOR -->
+      <div class="rounded-2xl bg-slate-900/95 border border-slate-800 p-4 shadow-lg">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              Current Safety &amp; Power Lab
+            </h2>
+            <p class="text-[11px] text-slate-400">Live frame-by-frame mA model (quiescent + RGB PWM)</p>
+          </div>
+          <!-- Synced Power Switch Button -->
+          <button id="btnPowerToggle" type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20">
+            <span id="powerDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
+            <span id="powerLabel" class="text-xs font-mono font-bold">PWR: ON</span>
+          </button>
+        </div>
+
+        <!-- Power Source Selector -->
+        <div class="mt-3">
+          <label for="powerSourceSelect" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
+            Power Source Configuration
+          </label>
+          <select id="powerSourceSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none focus:border-pink-500 transition cursor-pointer">
+            <option value="cr2032">2× CR2032 (Coin Cells + 1N4007 Diode + 1000µF Cap)</option>
+            <option value="lir2032">1× LIR2032 (3.6V Steel Rechargeable Coin Cell)</option>
+            <option value="lipo">3.7V Mini LiPo Pouch (600mAh + TP4056)</option>
+          </select>
+          <p id="powerSourceSpecs" class="mt-1.5 text-[11px] text-slate-400 leading-snug">
+            6.0V → <span class="text-emerald-300 font-mono">~5.3V</span> via 1N4007 · Safe continuous <span class="font-mono text-slate-200">≤50 mA</span>, burst <span class="font-mono text-slate-200">≤80 mA</span> (1000µF cap absorbs transients).
+          </p>
+        </div>
+
+        <!-- Brightness Slider + 1-Click Auto-Safe Brightness -->
+        <div class="mt-3 p-3 rounded-xl bg-slate-950/75 border border-slate-800/90">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="text-xs font-mono text-amber-300 font-semibold">
+              Brightness: <span id="valBright" class="text-white">22% (56/255)</span>
+            </span>
+            <button id="btnAutoSafe" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/45 text-emerald-300 text-[11px] font-semibold transition flex items-center gap-1">
+              <span>⚡ Auto-Safe Brightness</span>
+            </button>
+          </div>
+          <input id="sliderBright" type="range" min="5" max="100" value="22" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #f59e0b);" />
+        </div>
+
+        <!-- Live Real-Time mA Telemetry Gauge -->
+        <div class="mt-3 p-3 rounded-xl bg-slate-950/95 border border-slate-800">
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-baseline gap-2">
+              <span id="currentReadout" class="text-lg font-mono font-bold text-white">32.4 mA</span>
+              <span class="text-[10px] font-mono text-slate-400">
+                (Idle: <span id="idleMaReadout" class="text-slate-300">21.5</span> + RGB: <span id="activeMaReadout" class="text-pink-300">10.9</span>)
+              </span>
+            </div>
+            <span id="batterySafetyBadge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+              Safe
+            </span>
+          </div>
+
+          <!-- Progress Bar with Dynamic Safe & Burst Threshold Markers -->
+          <div class="relative h-3 w-full rounded-full bg-slate-800 overflow-hidden mb-1.5">
+            <div id="currentBar" class="h-full rounded-full transition-all duration-100 bg-emerald-400" style="width: 30%;"></div>
+            <div id="safeLineMarker" class="absolute top-0 bottom-0 w-0.5 bg-emerald-200/90" style="left: 41.6%;" title="Safe Continuous Limit"></div>
+            <div id="burstLineMarker" class="absolute top-0 bottom-0 w-0.5 bg-amber-300/90" style="left: 66.6%;" title="Burst / Brown-Out Threshold"></div>
+          </div>
+
+          <div class="flex justify-between text-[10px] font-mono text-slate-400">
+            <span>0 mA</span>
+            <span id="limitLabels" class="text-slate-300">Safe ≤50 mA · Burst ≤80 mA</span>
+            <span>Peak: <span id="peakCurrentReadout" class="text-slate-200">58 mA</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. INTERACTIVE LAB TABS (Animations | Pink Shade Lab | ATtiny85 Sketch) -->
+      <div class="rounded-2xl bg-slate-900/95 border border-slate-800 shadow-lg overflow-hidden flex flex-col">
+        <!-- Tab Bar -->
+        <div class="grid grid-cols-3 bg-slate-950/90 border-b border-slate-800 p-1.5 gap-1" role="tablist">
+          <button data-tab="animations" class="lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition bg-slate-800 text-white shadow-sm">
+            Animations (6)
+          </button>
+          <button data-tab="pinklab" class="lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-white hover:bg-slate-900">
+            Pink Shade Lab
+          </button>
+          <button data-tab="sketch" class="lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-white hover:bg-slate-900">
+            ATtiny85 Sketch
+          </button>
+        </div>
+
+        <!-- TAB 1: ANIMATIONS -->
+        <div id="tab-animations" class="tab-panel p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">Symmetric 18-LED Patterns</h3>
+              <p class="text-[11px] text-slate-400">Short-click button (<span class="font-mono">12R–14T</span>) cycles patterns</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btnSimShortPress" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-purple-300 border border-purple-500/30 transition">
+                1× Click
+              </button>
+              <button id="btnSimDoubleClick" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-pink-300 border border-pink-500/30 transition">
+                2× Color
+              </button>
+            </div>
+          </div>
+
+          <!-- 6 Animation Cards -->
+          <div id="patternGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button data-pattern="heartbeat" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-pink-500/15 border-pink-500/55 text-pink-100">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="text-xs font-bold">1. Heartbeat Pulse</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-300">Default</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Realistic lub-dub double-thump glow.</p>
+            </button>
+
+            <button data-pattern="symfill" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="text-xs font-bold">2. Symmetric Fill</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">0 → 9</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Fills Tip 0 up both halves to Dip 9.</p>
+            </button>
+
+            <button data-pattern="twincomets" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="text-xs font-bold">3. Twin Comets</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">Low mA</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Two opposite comets racing 180° apart.</p>
+            </button>
+
+            <button data-pattern="sparkle" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="text-xs font-bold">4. Pink Sparkle</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Ultra Eco</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Luxury twinkling glints — coin-cell best!</p>
+            </button>
+
+            <button data-pattern="chase" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="text-xs font-bold">5. Clockwise Chase</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Eco</span>
+              </div>
+              <p class="text-[11px] text-slate-400">Smooth 3-LED glowing tail around rim.</p>
+            </button>
+
+            <button data-pattern="solid" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
+              <div class="flex items-center justify-between mb-0.5">
+                <span class="text-xs font-bold">6. Solid Glow</span>
+                <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">Max Draw</span>
+              </div>
+              <p class="text-[11px] text-slate-400">All 18 LEDs illuminated continuously.</p>
+            </button>
+          </div>
+
+          <!-- Active Color Mini-Strip inside Animations tab -->
+          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span id="animColorDot" class="w-5 h-5 rounded-full border border-white/30 shrink-0" style="background: rgb(255,15,115); box-shadow: 0 0 12px rgb(255,15,115);"></span>
+              <div>
+                <div id="animColorName" class="text-xs font-semibold text-white">Hot Neon Pink</div>
+                <div id="animColorRgb" class="text-[10px] font-mono text-slate-400">RGB(255, 15, 115) · Default Power-On</div>
+              </div>
+            </div>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+              <input id="toggleAutoColorCycle" type="checkbox" class="accent-pink-500 rounded cursor-pointer" />
+              <span>Color Cycle</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- TAB 2: PINK SHADE LAB -->
+        <div id="tab-pinklab" class="tab-panel hidden p-4 space-y-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">Calibrated Pink Shade Lab</h3>
+              <p class="text-[11px] text-slate-400">Tuned for diffused 5mm WS2812D-F5 lenses (always boots Pink)</p>
+            </div>
+            <div class="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800">
+              <span id="liveColorSwatch" class="w-4 h-4 rounded-full border border-white/30" style="background: rgb(255,15,115); box-shadow: 0 0 10px rgb(255,15,115);"></span>
+              <span id="liveHexText" class="text-[11px] font-mono text-slate-200">#FF0F73</span>
+            </div>
+          </div>
+
+          <!-- 6 Curated Pink Presets -->
+          <div>
+            <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">6 Curated Pink Presets</span>
+            <div id="pinkPresetGrid" class="grid grid-cols-2 gap-1.5"></div>
+          </div>
+
+          <!-- Optional Switchable Alt Colors (Double-Click Palette) -->
+          <div>
+            <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">Double-Click Bonus Palette (Always Resets to Pink)</span>
+            <div id="altPresetGrid" class="grid grid-cols-3 gap-1.5"></div>
+          </div>
+
+          <!-- Manual RGB Mixers -->
+          <div class="space-y-2.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-mono text-red-400 font-semibold">R · Red Channel</span>
+                <span id="valR" class="font-mono text-slate-200">255</span>
+              </div>
+              <input id="sliderR" type="range" min="0" max="255" value="255" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #ef4444);" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-mono text-emerald-400 font-semibold">G · Green (Adds Pastel Softness)</span>
+                <span id="valG" class="font-mono text-slate-200">15</span>
+              </div>
+              <input id="sliderG" type="range" min="0" max="255" value="15" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #10b981);" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="font-mono text-sky-400 font-semibold">B · Blue (Cool Magenta Shift)</span>
+                <span id="valB" class="font-mono text-slate-200">115</span>
+              </div>
+              <input id="sliderB" type="range" min="0" max="255" value="115" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #38bdf8);" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: READY-TO-FLASH ATTINY85 SKETCH -->
+        <div id="tab-sketch" class="tab-panel hidden p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">ATtiny85 Arduino Sketch (.ino)</h3>
+              <p class="text-[11px] text-slate-400">Live-synced with your LED count, Pink RGB &amp; brightness cap</p>
+            </div>
+            <button id="btnCopyCode" type="button" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy Full Sketch</span>
+            </button>
+          </div>
+          <pre id="codeSnippet" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-200 overflow-x-auto max-h-[410px] overflow-y-auto leading-relaxed whitespace-pre"></pre>
+          <textarea id="copyHelper" class="sr-only" aria-hidden="true"></textarea>
+        </div>
+      </div>
+
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. EXACT 4x6 CM (14 COLS x 20 ROWS, 2.54mm PITCH) GEOMETRY
+      // =========================================================================
+      const COLS = 14; // 01..14
+      const ROWS = 20; // A..T (1..20)
+      const ROW_LABELS = 'ABCDEFGHIJKLMNOPQRST'.split('');
+      const PITCH_MM = 2.54;
+      const PITCH = 28; // SVG units per 2.54mm hole spacing
+
+      const BOARD = {
+        x: 30,
+        y: 108, // Leaves space at top for coiled silver keychain ring
+        marginX: 48,
+        marginY: 64,
+        w: 48 * 2 + (COLS - 1) * PITCH, // 460
+        h: 64 * 2 + (ROWS - 1) * PITCH, // 660
+      };
+
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      const fmtCol = (c) => String(c).padStart(2, '0');
+      const fmtRow = (r1) => ROW_LABELS[r1 - 1];
+      const fmtCoord = (c, r1) => `${fmtCol(c)}${fmtRow(r1)}`;
+
+      // Convert 1-indexed (col 1..14, row 1..20) to SVG (x, y), mirroring X on Back View
+      function holePos(col, row1, viewMode = state.viewMode) {
+        const mCol = viewMode === 'back' ? (COLS + 1 - col) : col;
+        return {
+          x: BOARD.x + BOARD.marginX + (mCol - 1) * PITCH,
+          y: BOARD.y + BOARD.marginY + (row1 - 1) * PITCH,
+        };
+      }
+
+      // Compute exact Euclidean center-to-center spacing in mm between two 2x2 LEDs
+      function ledSpacingMm(a, b) {
+        const dx = (a.col - b.col) * PITCH_MM;
+        const dy = (a.row - b.row) * PITCH_MM;
+        return Math.hypot(dx, dy);
+      }
+
+      // =========================================================================
+      // 2. VERIFIED 18-LED MAX-DENSITY SYMMETRICAL HEART (ZERO COLLISIONS)
+      //    & 12-LED ORIGINAL COMPARISON LAYOUT
+      // =========================================================================
+      // Each LED uses 2x2 block {col, col+1} x {row, row+1}, center at (col+0.5, row+0.5)
+      // Pins are strictly oriented so VDD = Inner Ring, GND = Outer Ring, DOUT -> next DIN!
+      const LEDS_18 = [
+        { idx: 0,  label: 'LED 0 (Bottom Tip)', col: 7,  row: 17, pins: { DIN:[8,17],  VDD:[7,17],  DOUT:[7,18],  GND:[8,18]  } },
+        { idx: 1,  label: 'LED 1 (L8)',         col: 5,  row: 15, pins: { DIN:[6,16],  VDD:[6,15],  DOUT:[5,15],  GND:[5,16]  } },
+        { idx: 2,  label: 'LED 2 (L7)',         col: 4,  row: 13, pins: { DIN:[5,14],  VDD:[5,13],  DOUT:[4,13],  GND:[4,14]  } },
+        { idx: 3,  label: 'LED 3 (L6)',         col: 3,  row: 11, pins: { DIN:[4,12],  VDD:[4,11],  DOUT:[3,11],  GND:[3,12]  } },
+        { idx: 4,  label: 'LED 4 (L5)',         col: 2,  row: 9,  pins: { DIN:[3,10],  VDD:[3,9],   DOUT:[2,9],   GND:[2,10]  } },
+        { idx: 5,  label: 'LED 5 (L4)',         col: 1,  row: 7,  pins: { DIN:[2,8],   VDD:[2,7],   DOUT:[1,7],   GND:[1,8]   } },
+        { idx: 6,  label: 'LED 6 (L3)',         col: 1,  row: 4,  pins: { DIN:[1,5],   VDD:[2,5],   DOUT:[2,4],   GND:[1,4]   } },
+        { idx: 7,  label: 'LED 7 (L2 Peak)',    col: 3,  row: 2,  pins: { DIN:[3,3],   VDD:[4,3],   DOUT:[4,2],   GND:[3,2]   } },
+        { idx: 8,  label: 'LED 8 (L1 Inner)',   col: 5,  row: 3,  pins: { DIN:[5,3],   VDD:[5,4],   DOUT:[6,4],   GND:[6,3]   } },
+        { idx: 9,  label: 'LED 9 (Top Dip)',    col: 7,  row: 5,  pins: { DIN:[7,5],   VDD:[7,6],   DOUT:[8,6],   GND:[8,5]   } },
+        { idx: 10, label: 'LED 10 (R1 Inner)',  col: 9,  row: 3,  pins: { DIN:[9,4],   VDD:[10,4],  DOUT:[10,3],  GND:[9,3]   } },
+        { idx: 11, label: 'LED 11 (R2 Peak)',   col: 11, row: 2,  pins: { DIN:[11,2],  VDD:[11,3],  DOUT:[12,3],  GND:[12,2]  } },
+        { idx: 12, label: 'LED 12 (R3)',        col: 13, row: 4,  pins: { DIN:[13,4],  VDD:[13,5],  DOUT:[14,5],  GND:[14,4]  } },
+        { idx: 13, label: 'LED 13 (R4)',        col: 13, row: 7,  pins: { DIN:[14,7],  VDD:[13,7],  DOUT:[13,8],  GND:[14,8]  } },
+        { idx: 14, label: 'LED 14 (R5)',        col: 12, row: 9,  pins: { DIN:[13,9],  VDD:[12,9],  DOUT:[12,10], GND:[13,10] } },
+        { idx: 15, label: 'LED 15 (R6)',        col: 11, row: 11, pins: { DIN:[12,11], VDD:[11,11], DOUT:[11,12], GND:[12,12] } },
+        { idx: 16, label: 'LED 16 (R7)',        col: 10, row: 13, pins: { DIN:[11,13], VDD:[10,13], DOUT:[10,14], GND:[11,14] } },
+        { idx: 17, label: 'LED 17 (R8)',        col: 9,  row: 15, pins: { DIN:[10,15], VDD:[9,15],  DOUT:[9,16],  GND:[10,16] } },
+      ];
+
+      // Clean 12-LED Symmetrical Comparison Heart (same bottom tip 0 -> top dip 6 indexing)
+      const LEDS_12 = [
+        { idx: 0,  label: 'LED 0 (Bottom Tip)', col: 7,  row: 16, pins: { DIN:[8,16],  VDD:[7,16],  DOUT:[7,17],  GND:[8,17]  } },
+        { idx: 1,  label: 'LED 1 (L5 Taper)',   col: 5,  row: 14, pins: { DIN:[6,15],  VDD:[6,14],  DOUT:[5,14],  GND:[5,15]  } },
+        { idx: 2,  label: 'LED 2 (L4 Lower)',   col: 3,  row: 11, pins: { DIN:[4,12],  VDD:[4,11],  DOUT:[3,11],  GND:[3,12]  } },
+        { idx: 3,  label: 'LED 3 (L3 Mid)',     col: 2,  row: 8,  pins: { DIN:[3,9],   VDD:[3,8],   DOUT:[2,8],   GND:[2,9]   } },
+        { idx: 4,  label: 'LED 4 (L2 Upper)',   col: 2,  row: 5,  pins: { DIN:[2,6],   VDD:[3,6],   DOUT:[3,5],   GND:[2,5]   } },
+        { idx: 5,  label: 'LED 5 (L1 Peak)',    col: 4,  row: 3,  pins: { DIN:[4,4],   VDD:[5,4],   DOUT:[5,3],   GND:[4,3]   } },
+        { idx: 6,  label: 'LED 6 (Top Dip)',    col: 7,  row: 5,  pins: { DIN:[7,5],   VDD:[7,6],   DOUT:[8,6],   GND:[8,5]   } },
+        { idx: 7,  label: 'LED 7 (R1 Peak)',    col: 10, row: 3,  pins: { DIN:[10,3],  VDD:[10,4],  DOUT:[11,4],  GND:[11,3]  } },
+        { idx: 8,  label: 'LED 8 (R2 Upper)',   col: 12, row: 5,  pins: { DIN:[12,5],  VDD:[12,6],  DOUT:[13,6],  GND:[13,5]  } },
+        { idx: 9,  label: 'LED 9 (R3 Mid)',     col: 12, row: 8,  pins: { DIN:[13,8],  VDD:[12,8],  DOUT:[12,9],  GND:[13,9]  } },
+        { idx: 10, label: 'LED 10 (R4 Lower)',  col: 11, row: 11, pins: { DIN:[12,11], VDD:[11,11], DOUT:[11,12], GND:[12,12] } },
+        { idx: 11, label: 'LED 11 (R5 Taper)',  col: 9,  row: 14, pins: { DIN:[10,14], VDD:[9,14],  DOUT:[9,15],  GND:[10,15] } },
+      ];
+
+      // =========================================================================
+      // 3. NON-LED HARDWARE COMPONENTS (ZERO COLLISIONS WITH 18-LED & 12-LED)
+      // =========================================================================
+      const COMPONENTS = {
+        attiny85: {
+          id: 'attiny85',
+          name: 'ATtiny85-20PU (DIP-8 MCU)',
+          coords: 'Cols 06 & 09 · Rows H–K (Notch Top)',
+          summary: 'Centered neatly inside the heart cavity with full clearance from all 18 LEDs. Runs at 8 MHz internal oscillator (no crystal needed). Mount in an 8-pin DIP socket so you can pull & reflash animations anytime.',
+          pins: [
+            { label: 'Pin 1 (RST)',      coord: [6, 8],  role: 'NC (internal pull-up enabled)', color: 'slate' },
+            { label: 'Pin 8 (VCC)',      coord: [9, 8],  role: 'Tied to Inner VCC Ring + Back Power (+V)', color: 'red' },
+            { label: 'Pin 2 (PB3/BTN)',  coord: [6, 9],  role: 'INPUT_PULLUP → Tactile Button (12R)', color: 'purple' },
+            { label: 'Pin 7 (PB2)',      coord: [9, 9],  role: 'Spare GPIO', color: 'slate' },
+            { label: 'Pin 3 (PB4)',      coord: [6, 10], role: 'Spare GPIO (optional 2nd button)', color: 'slate' },
+            { label: 'Pin 6 (PB1)',      coord: [9, 10], role: 'Spare GPIO', color: 'slate' },
+            { label: 'Pin 4 (GND)',      coord: [6, 11], role: 'Tied to Outer GND Ring + Back Power (−)', color: 'sky' },
+            { label: 'Pin 5 (PB0/DATA)', coord: [9, 11], role: 'Short jump → 330Ω Resistor Top (08L)', color: 'amber' },
+          ]
+        },
+        resistor: {
+          id: 'resistor',
+          name: '330Ω Axial Data Resistor',
+          coords: 'Col 08 · Rows L–P (08L–08P)',
+          summary: 'Sits cleanly along the lower inner centerline of the heart, damping signal ringing between ATtiny85 PB0 (09K) and LED 0 Bottom Tip DIN (08Q) with a 1-hole solder bridge.',
+          pins: [
+            { label: 'Top Leg (IN)',  coord: [8, 12], role: 'Receives data from ATtiny85 Pin 5 PB0 (09K)', color: 'amber' },
+            { label: 'Bot Leg (OUT)', coord: [8, 16], role: '1-hole bridge directly into LED 0 DIN (08Q)', color: 'amber' },
+          ]
+        },
+        powerSwitch: {
+          id: 'powerSwitch',
+          name: '3-Pin SPDT Mini Slide Switch',
+          coords: 'Cols 01–03 · Row S (01S–03S)',
+          summary: 'Tucked into the empty bottom-left corner with zero LED interference. Cuts the battery positive rail physically for true 0.0 µA standby drain. Click directly on the board to toggle ON/OFF.',
+          pins: [
+            { label: 'Pin 1 (OFF)', coord: [1, 19], role: 'NC (mechanical anchor)', color: 'slate' },
+            { label: 'Pin 2 (COM)', coord: [2, 19], role: 'Raw Battery (+) from rear holder', color: 'purple' },
+            { label: 'Pin 3 (ON)',  coord: [3, 19], role: 'Switched (+V) → 1N4007 Diode Anode (back)', color: 'purple' },
+          ]
+        },
+        tactileButton: {
+          id: 'tactileButton',
+          name: '6×6 mm Tactile Push Button',
+          coords: 'Cols 12–14 · Rows R–T (12R–14T)',
+          summary: 'Mounted in the empty bottom-right corner. Uses ATtiny85 internal INPUT_PULLUP (zero external resistor needed). Click on-board: Single-click cycles animation, Double-click cycles color!',
+          pins: [
+            { label: 'Top-Left (SIG)',  coord: [12, 18], role: 'Purple control trace → ATtiny85 PB3 (06I)', color: 'purple' },
+            { label: 'Top-Right (SIG)', coord: [14, 18], role: 'Internally bridged to 12R', color: 'purple' },
+            { label: 'Bot-Left (GND)',  coord: [12, 20], role: 'Tied cleanly to Outer GND Ring', color: 'sky' },
+            { label: 'Bot-Right (GND)', coord: [14, 20], role: 'Internally bridged to 12T', color: 'sky' },
+          ]
+        },
+        backPowerStage: {
+          id: 'backPowerStage',
+          name: 'Back-Mounted Power Stage',
+          coords: 'Rear Side · Centered Below MCU',
+          summary: 'Coin-cell holder (2× CR2032 or 1× LIR2032) paired with a 1N4007 voltage-drop diode (drops 6.0V safely to 5.3V for 2× CR2032) and a low-ESR 1000µF capacitor that buffers high-current LED pulses against brown-outs.',
+          pins: [
+            { label: 'Holder (+)',    coord: [6, 13], role: 'Feeds Slide Switch COM (02S)', color: 'purple' },
+            { label: '1N4007 Out',    coord: [7, 13], role: 'Regulated +V → 1000µF (+) & Inner VCC Ring', color: 'red' },
+            { label: '1000µF Cap (+)',coord: [7, 14], role: 'Bridged directly to Inner VCC Ring', color: 'red' },
+            { label: '1000µF Cap (−)',coord: [6, 14], role: 'Bridged directly to Outer GND & Holder (−)', color: 'sky' },
+          ]
+        }
+      };
+
+      // =========================================================================
+      // 4. POWER SOURCE PROFILES & PINK SHADE PALETTE
+      // =========================================================================
+      const POWER_PROFILES = {
+        cr2032: {
+          id: 'cr2032',
+          name: '2× CR2032 (Coin Cells + 1N4007)',
+          safeMa: 50,
+          burstMa: 80,
+          gaugeMaxMa: 120,
+          specsHtml: '6.0V → <span class="text-emerald-300 font-mono">~5.3V</span> via 1N4007 · Safe continuous <span class="font-mono text-slate-200">≤50 mA</span>, burst <span class="font-mono text-slate-200">≤80 mA</span> with 1000µF cap.',
+          holderLabel: '2× CR2032 + 1N4007 + 1000µF'
+        },
+        lir2032: {
+          id: 'lir2032',
+          name: '1× LIR2032 (3.6V Steel Rechargeable)',
+          safeMa: 130,
+          burstMa: 165,
+          gaugeMaxMa: 220,
+          specsHtml: '3.6V–4.2V rigid steel coin cell (bypass 1N4007) · Safe continuous <span class="font-mono text-slate-200">≤130 mA</span>, peak <span class="font-mono text-slate-200">~150 mA</span> · Fits standard CR2032 holder.',
+          holderLabel: '1× LIR2032 (3.6V) + 1000µF'
+        },
+        lipo: {
+          id: 'lipo',
+          name: '3.7V Mini LiPo (600mAh)',
+          safeMa: 450,
+          burstMa: 600,
+          gaugeMaxMa: 500,
+          specsHtml: '3.7V–4.2V high-drain pouch cell (no diode drop needed) · Safe up to <span class="font-mono text-slate-200">600 mA+</span> — handles 100% solid glow effortlessly.',
+          holderLabel: '3.7V 600mAh LiPo + TP4056'
+        }
+      };
+
+      const PINK_PRESETS = [
+        { id: 'hot-neon',    name: 'Hot Neon Pink', r: 255, g: 15, b: 115 },
+        { id: 'sakura',      name: 'Sakura Pastel', r: 255, g: 55, b: 125 },
+        { id: 'rose-mag',    name: 'Rose Magenta',  r: 255, g: 0,  b: 85  },
+        { id: 'barbie',      name: 'Barbie Pink',   r: 255, g: 25, b: 145 },
+        { id: 'cyber-fuch',  name: 'Cyber Fuchsia', r: 235, g: 0,  b: 175 },
+        { id: 'warm-blush',  name: 'Warm Blush',    r: 255, g: 35, b: 75  },
+      ];
+
+      const ALT_PRESETS = [
+        { id: 'lavender',  name: 'Lavender',  r: 175, g: 25,  b: 255 },
+        { id: 'ice-cyan',  name: 'Ice Cyan',  r: 0,   g: 210, b: 255 },
+        { id: 'warm-gold', name: 'Warm Gold', r: 255, g: 145, b: 10  },
+      ];
+
+      const ALL_CYCLE_COLORS = [...PINK_PRESETS, ...ALT_PRESETS];
+      const PATTERNS = ['heartbeat', 'symfill', 'twincomets', 'sparkle', 'chase', 'solid'];
+
+      // =========================================================================
+      // 5. APPLICATION STATE
+      // =========================================================================
+      const state = {
+        density: 18,             // 18 | 12
+        viewMode: 'front',       // 'front' | 'back' | 'xray'
+        powerOn: true,
+        powerSource: 'cr2032',   // 'cr2032' | 'lir2032' | 'lipo'
+        pattern: 'heartbeat',
+        colorIdx: 0,
+        r: 255,
+        g: 15,
+        b: 115,
+        brightnessPct: 22,       // Default safe for 18 LEDs on 2x CR2032
+        autoColorCycle: false,
+        layers: {
+          vcc: true,
+          gnd: true,
+          data: true,
+          ctrl: true,
+          clearance: false,
+        },
+        showLedNumbers: true,
+        pinnedItem: null,
+        hoveredItem: null,
+        ledLiveColors: Array.from({ length: 18 }, () => ({ r: 255, g: 15, b: 115, a: 0 })),
+        sparkleSeeds: Array.from({ length: 18 }, (_, i) => ({
+          phase: i * 1.618 * Math.PI + (i % 3) * 0.9,
+          speed: 1.5 + (i % 5) * 0.42
+        }))
+      };
+
+      const activeLeds = () => (state.density === 18 ? LEDS_18 : LEDS_12);
+
+      // =========================================================================
+      // 6. DYNAMIC TRACE BUILDER FOR 18-LED & 12-LED LAYOUTS
+      // =========================================================================
+      function getTraceSets() {
+        const leds = activeLeds();
+        const n = leds.length;
+
+        // 1. Inner VCC Ring: connects every LED VDD pin in a smooth closed loop + ATtiny85 Pin 8 (09H) + Back Power (+V)
+        const vccLoop = leds.map(l => l.pins.VDD);
+        vccLoop.push(leds[0].pins.VDD);
+        const vccTraces = [
+          vccLoop,
+          // Tie ATtiny85 Pin 8 (09H) to nearest inner LED VDD & Back Power Stage (07M)
+          [[9, 8], [9, 6], leds[n === 18 ? 9 : 6].pins.VDD],
+          [[9, 8], [9, 13], [7, 13], [7, 14]],
+        ];
+
+        // 2. Outer GND Ring: connects every LED GND pin around the exterior + ATtiny85 Pin 4 (06K) + Tactile Button (12T) + Back Power (-)
+        const gndLoop = leds.map(l => l.pins.GND);
+        gndLoop.push(leds[0].pins.GND);
+        const gndTraces = [
+          gndLoop,
+          // ATtiny85 Pin 4 (06K) -> Back Cap (-) (06N) -> Outer GND at LED 0
+          [[6, 11], [6, 14], [7, 16], leds[0].pins.GND],
+          // Tactile Button GND (12T) -> Outer GND Ring
+          [[12, 20], [11, 19], [9, 18], leds[0].pins.GND],
+        ];
+
+        // 3. Data Daisy-Chain (0 -> n-1): ATtiny85 PB0 (09K) -> 330Ω (08L-08P) -> LED 0 DIN -> ... -> LED n-1
+        const dataTraces = [
+          [[9, 11], [8, 12]],                      // PB0 -> 330Ω Top
+          [[8, 16], leds[0].pins.DIN],             // 330Ω Bot -> LED 0 DIN
+        ];
+        for (let i = 0; i < n - 1; i++) {
+          dataTraces.push([leds[i].pins.DOUT, leds[i + 1].pins.DIN]);
+        }
+
+        // 4. Control & Switched Power (Purple dashed insulated 30AWG Kynar jumpers)
+        const ctrlTraces = [
+          // Tactile Button SIG (12R) -> ATtiny85 Pin 2 PB3 (06I)
+          [[12, 18], [10, 17], [7, 11], [6, 9]],
+          // Slide Switch ON (03S) -> Back Power 1N4007 Anode (06M)
+          [[3, 19], [4, 17], [6, 13]],
+          // Rear Holder (+) to Slide Switch COM (02S)
+          [[2, 19], [3, 17], [5, 13], [6, 13]],
+        ];
+
+        return { vcc: vccTraces, gnd: gndTraces, data: dataTraces, ctrl: ctrlTraces };
+      }
+
+      // =========================================================================
+      // 7. SVG ELEMENT HELPER & PERFBOARD RENDERER
+      // =========================================================================
+      function el(tag, attrs = {}, parent = null) {
+        const node = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          node.setAttribute(k, String(v));
+        }
+        if (parent) parent.appendChild(node);
+        return node;
+      }
+
+      const gKeychain   = document.getElementById('layerKeychain');
+      const gSubstrate  = document.getElementById('layerPcbSubstrate');
+      const gHoles      = document.getElementById('layerHolesAndSilkscreen');
+      const gBackPower  = document.getElementById('layerBackPowerStage');
+      const gTraces     = document.getElementById('layerTracesBack');
+      const gComponents = document.getElementById('layerComponentsFront');
+      const gClearance  = document.getElementById('layerClearanceOverlay');
+      const gLedGlows   = document.getElementById('layerLedGlows');
+      const gHighlights = document.getElementById('layerSelectionHighlights');
+
+      let ledDomNodes = [];
+
+      function renderBoard() {
+        const isBack = state.viewMode === 'back';
+        const isXray = state.viewMode === 'xray';
+        const leds = activeLeds();
+
+        [gKeychain, gSubstrate, gHoles, gBackPower, gTraces, gComponents, gClearance, gLedGlows, gHighlights].forEach(g => {
+          while (g.firstChild) g.removeChild(g.firstChild);
+        });
+        ledDomNodes = [];
+
+        // Sync top badges
+        document.getElementById('dataRangeLabel').textContent = `0 → ${leds.length - 1}`;
+        const badge = document.getElementById('viewOrientationBadge');
+        if (state.viewMode === 'front') badge.textContent = 'Front · Component Side (01 → 14)';
+        else if (state.viewMode === 'back') badge.textContent = 'Back · Mirrored Solder (14 → 01)';
+        else badge.textContent = 'X-Ray · Both Layers (01 → 14)';
+
+        // --- A. COILED METALLIC KEYCHAIN RING (Top-Right on Front/X-Ray, Top-Left on Back) ---
+        const mLeftX  = BOARD.x + 22;
+        const mRightX = BOARD.x + BOARD.w - 22;
+        const mTopY   = BOARD.y + 22;
+        const mBotY   = BOARD.y + BOARD.h - 22;
+        const ringX   = isBack ? mLeftX : mRightX;
+
+        el('circle', {
+          cx: ringX + (isBack ? 10 : -10), cy: 27, r: 22,
+          fill: 'none', stroke: 'url(#silverMetal)', 'stroke-width': 4.6
+        }, gKeychain);
+        el('circle', {
+          cx: ringX + (isBack ? 10 : -10), cy: 27, r: 19.3,
+          fill: 'none', stroke: '#475569', 'stroke-width': 0.9, 'stroke-opacity': 0.65
+        }, gKeychain);
+
+        // Coiled spring barrel
+        for (let i = 0; i < 6; i++) {
+          el('rect', {
+            x: ringX - 11, y: 55 + i * 7.5, width: 22, height: 6, rx: 3,
+            fill: 'url(#silverMetal)', stroke: '#334155', 'stroke-width': 0.9
+          }, gKeychain);
+        }
+        // Jump loop into corner mounting hole
+        el('path', {
+          d: `M ${ringX - 4} 97 C ${ringX - 6} 113, ${ringX - 6} 125, ${ringX} ${mTopY + 3}`,
+          fill: 'none', stroke: 'url(#silverMetal)', 'stroke-width': 3.5, 'stroke-linecap': 'round'
+        }, gKeychain);
+        el('path', {
+          d: `M ${ringX + 4} 97 C ${ringX + 6} 113, ${ringX + 6} 125, ${ringX} ${mTopY + 3}`,
+          fill: 'none', stroke: '#94a3b8', 'stroke-width': 2.1, 'stroke-linecap': 'round'
+        }, gKeychain);
+
+        // --- B. GREEN FR4 PERFBOARD SUBSTRATE ---
+        el('rect', {
+          x: BOARD.x, y: BOARD.y, width: BOARD.w, height: BOARD.h, rx: 10,
+          fill: 'url(#pcbBaseGrad)', 'fill-opacity': isXray ? 0.62 : 0.98,
+          stroke: '#166534', 'stroke-width': 2.5
+        }, gSubstrate);
+        el('rect', {
+          x: BOARD.x + 1, y: BOARD.y + 1, width: BOARD.w - 2, height: BOARD.h - 2, rx: 9,
+          fill: 'url(#pcbWeave)', 'pointer-events': 'none'
+        }, gSubstrate);
+        el('rect', {
+          x: BOARD.x + 5, y: BOARD.y + 5, width: BOARD.w - 10, height: BOARD.h - 10, rx: 7,
+          fill: 'none', stroke: '#34d399', 'stroke-opacity': 0.16, 'stroke-width': 1
+        }, gSubstrate);
+
+        // --- C. 4 CORNER MOUNTING HOLES, 12 TOP/BOTTOM OVAL EDGE PADS, SILKSCREEN & 280 HOLES ---
+        [[mLeftX, mTopY], [mRightX, mTopY], [mLeftX, mBotY], [mRightX, mBotY]].forEach(([cx, cy]) => {
+          el('circle', { cx, cy, r: 10.5, fill: 'url(#padRingGrad)' }, gHoles);
+          el('circle', { cx, cy, r: 6.2, fill: '#070a10', stroke: '#334155', 'stroke-width': 0.8 }, gHoles);
+        });
+
+        // 12 Oval Edge Pads along Top & Bottom (Cols 02 through 13) + Column Labels 01..14
+        for (let c = 1; c <= COLS; c++) {
+          const pTop = holePos(c, 1);
+          const pBot = holePos(c, ROWS);
+          const x = pTop.x;
+
+          if (c >= 2 && c <= 13) {
+            // Top oval edge pad
+            el('rect', {
+              x: x - 7.5, y: BOARD.y + 12, width: 15, height: 22, rx: 7.5,
+              fill: 'url(#padRingGrad)', stroke: '#785f2c', 'stroke-width': 0.65
+            }, gHoles);
+            el('ellipse', { cx: x, cy: BOARD.y + 23, rx: 3.1, ry: 6, fill: '#070a10' }, gHoles);
+
+            // Bottom oval edge pad
+            el('rect', {
+              x: x - 7.5, y: BOARD.y + BOARD.h - 34, width: 15, height: 22, rx: 7.5,
+              fill: 'url(#padRingGrad)', stroke: '#785f2c', 'stroke-width': 0.65
+            }, gHoles);
+            el('ellipse', { cx: x, cy: BOARD.y + BOARD.h - 23, rx: 3.1, ry: 6, fill: '#070a10' }, gHoles);
+          }
+
+          // Column silkscreen "01".."14"
+          const tTop = el('text', {
+            x, y: pTop.y - 16, 'text-anchor': 'middle',
+            fill: '#d1fae5', 'fill-opacity': 0.88,
+            'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 600
+          }, gHoles);
+          tTop.textContent = fmtCol(c);
+
+          const tBot = el('text', {
+            x, y: pBot.y + 23, 'text-anchor': 'middle',
+            fill: '#d1fae5', 'fill-opacity': 0.88,
+            'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 600
+          }, gHoles);
+          tBot.textContent = fmtCol(c);
+        }
+
+        // Row silkscreen "A".."T"
+        for (let r = 1; r <= ROWS; r++) {
+          const py = holePos(1, r).y;
+          [BOARD.x + 21, BOARD.x + BOARD.w - 21].forEach(lx => {
+            const t = el('text', {
+              x: lx, y: py + 3.5, 'text-anchor': 'middle',
+              fill: '#d1fae5', 'fill-opacity': 0.88,
+              'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 600
+            }, gHoles);
+            t.textContent = fmtRow(r);
+          });
+        }
+
+        // All 280 Plated Circular Pads
+        for (let r = 1; r <= ROWS; r++) {
+          for (let c = 1; c <= COLS; c++) {
+            const { x, y } = holePos(c, r);
+            const gPad = el('g', {}, gHoles);
+            el('circle', { cx: x, cy: y, r: 8.1, fill: 'url(#padRingGrad)' }, gPad);
+            el('circle', { cx: x, cy: y, r: 4.1, fill: '#090d14' }, gPad);
+            const hit = el('circle', { cx: x, cy: y, r: 12, fill: 'transparent' }, gPad);
+            hit.addEventListener('mouseenter', () => {
+              document.getElementById('coordReadout').textContent = `Pad: Col ${fmtCol(c)} · Row ${fmtRow(r)}`;
+            });
+          }
+        }
+
+        // --- D. BACK-MOUNTED POWER STAGE (Cleanly visible on Back & X-Ray Views) ---
+        if (isBack || isXray) {
+          renderBackPowerStage(isBack, isXray);
+        }
+
+        // --- E. CONCENTRIC SOLDER TRACES ---
+        renderTraces(isBack, isXray, leds);
+
+        // --- F. FRONT COMPONENTS ---
+        renderComponents(isBack, isXray, leds);
+
+        // --- G. MECHANICAL CLEARANCE OVERLAY ---
+        if (state.layers.clearance) {
+          renderClearanceOverlay(leds);
+        }
+
+        // --- H. SELECTION HIGHLIGHTS & LIVE LED COLORS ---
+        renderSelectionHighlights();
+        applyLedVisuals();
+      }
+
+      // Render Back-Mounted Coin Cell Holder + 1N4007 Diode + 1000µF Cap
+      function renderBackPowerStage(isBack, isXray) {
+        const pCenter = holePos(7.5, 11.5);
+        const alpha = isBack ? 0.84 : 0.34;
+        const gP = el('g', { class: 'svg-interactive', opacity: alpha }, gBackPower);
+        const prof = POWER_PROFILES[state.powerSource];
+
+        if (state.powerSource === 'lipo') {
+          // Compact flat 602030 LiPo pouch outline
+          el('rect', {
+            x: pCenter.x - 86, y: pCenter.y - 108, width: 172, height: 216, rx: 14,
+            fill: '#1e293b', stroke: '#94a3b8', 'stroke-width': 2, 'stroke-dasharray': isXray ? '6 4' : ''
+          }, gP);
+          const t1 = el('text', {
+            x: pCenter.x, y: pCenter.y - 6, 'text-anchor': 'middle',
+            fill: '#e2e8f0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700
+          }, gP);
+          t1.textContent = '3.7V 600mAh LiPo';
+          const t2 = el('text', {
+            x: pCenter.x, y: pCenter.y + 12, 'text-anchor': 'middle',
+            fill: '#94a3b8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5
+          }, gP);
+          t2.textContent = '(Rear Pouch + TP4056)';
+        } else {
+          // 20mm Coin Cell Holder (2x CR2032 or 1x LIR2032)
+          el('rect', {
+            x: pCenter.x - 88, y: pCenter.y - 96, width: 176, height: 192, rx: 22,
+            fill: '#0f172a', stroke: '#64748b', 'stroke-width': 2, 'stroke-dasharray': isXray ? '5 4' : ''
+          }, gP);
+          el('circle', {
+            cx: pCenter.x, cy: pCenter.y - 4, r: 70,
+            fill: 'url(#coinCellGrad)', 'fill-opacity': isBack ? 0.52 : 0.25,
+            stroke: '#cbd5e1', 'stroke-width': 1.8
+          }, gP);
+          const tCell = el('text', {
+            x: pCenter.x, y: pCenter.y - 10, 'text-anchor': 'middle',
+            fill: '#f8fafc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 700
+          }, gP);
+          tCell.textContent = state.powerSource === 'cr2032' ? '2× CR2032 (6.0V)' : '1× LIR2032 (3.6V)';
+          const tSub = el('text', {
+            x: pCenter.x, y: pCenter.y + 8, 'text-anchor': 'middle',
+            fill: '#cbd5e1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9
+          }, gP);
+          tSub.textContent = state.powerSource === 'cr2032' ? '→ 1N4007 (5.3V) + 1000µF' : 'Steel Coin Cell + 1000µF';
+        }
+
+        // Mini 1N4007 Diode + 1000µF Cap visual badges on rear stage
+        const pDiode = holePos(6.5, 13);
+        const pCap   = holePos(6.5, 14.3);
+
+        if (state.powerSource === 'cr2032') {
+          el('rect', {
+            x: pDiode.x - 22, y: pDiode.y - 7, width: 44, height: 14, rx: 3,
+            fill: '#18181b', stroke: '#94a3b8', 'stroke-width': 1
+          }, gP);
+          el('rect', { x: pDiode.x + 11, y: pDiode.y - 6.5, width: 5, height: 13, fill: '#f8fafc' }, gP);
+          const td = el('text', {
+            x: pDiode.x - 3, y: pDiode.y + 2.5, 'text-anchor': 'middle',
+            fill: '#cbd5e1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7
+          }, gP);
+          td.textContent = '1N4007';
+        }
+
+        el('rect', {
+          x: pCap.x - 24, y: pCap.y - 9, width: 48, height: 18, rx: 8,
+          fill: '#0284c7', 'fill-opacity': 0.45, stroke: '#38bdf8', 'stroke-width': 1.2
+        }, gP);
+        const tc = el('text', {
+          x: pCap.x, y: pCap.y + 3, 'text-anchor': 'middle',
+          fill: '#e0f2fe', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8, 'font-weight': 700
+        }, gP);
+        tc.textContent = '1000µF';
+
+        bindInspectorEvents(gP, COMPONENTS.backPowerStage);
+      }
+
+      // Render Back-Side Concentric Traces & Solder Fillets
+      function renderTraces(isBack, isXray, leds) {
+        const sets = getTraceSets();
+        const alpha = isBack ? 0.96 : (isXray ? 0.88 : 0.24);
+        const width = isBack ? 4.2 : (isXray ? 3.5 : 2.1);
+
+        const drawGroup = (polylines, color, dash = null) => {
+          polylines.forEach(pts => {
+            const d = pts.map(([c, r], idx) => {
+              const p = holePos(c, r);
+              return `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+            }).join(' ');
+
+            if (isBack || isXray) {
+              el('path', {
+                d, fill: 'none', stroke: '#020617', 'stroke-width': width + 2.2,
+                'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: alpha * 0.55
+              }, gTraces);
+            }
+            const attrs = {
+              d, fill: 'none', stroke: color, 'stroke-width': width,
+              'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: alpha
+            };
+            if (dash) attrs['stroke-dasharray'] = dash;
+            if (isBack || isXray) attrs.filter = 'url(#traceGlow)';
+            el('path', attrs, gTraces);
+          });
+        };
+
+        if (state.layers.gnd)  drawGroup(sets.gnd,  '#38bdf8');
+        if (state.layers.vcc)  drawGroup(sets.vcc,  '#ef4444');
+        if (state.layers.data) drawGroup(sets.data, '#f59e0b');
+        if (state.layers.ctrl) drawGroup(sets.ctrl, '#c084fc', '7 4');
+
+        // Realistic Shiny Solder Joints & Mirrored Component Outlines on Back View
+        if (isBack) {
+          const drawJoint = (c, r, parentItem) => {
+            const { x, y } = holePos(c, r);
+            const gS = el('g', { class: 'svg-interactive' }, gTraces);
+            el('circle', { cx: x, cy: y, r: 7.2, fill: 'url(#solderGrad)', stroke: '#334155', 'stroke-width': 0.8 }, gS);
+            el('circle', { cx: x - 1.7, cy: y - 1.7, r: 2.0, fill: '#ffffff', opacity: 0.78 }, gS);
+            el('circle', { cx: x, cy: y, r: 1.4, fill: '#64748b' }, gS);
+            bindInspectorEvents(gS, parentItem);
+          };
+
+          leds.forEach(led => {
+            Object.values(led.pins).forEach(([c, r]) => drawJoint(c, r, led));
+          });
+          ['attiny85', 'resistor', 'powerSwitch', 'tactileButton'].forEach(key => {
+            const comp = COMPONENTS[key];
+            comp.pins.forEach(p => drawJoint(p.coord[0], p.coord[1], comp));
+          });
+
+          // Dashed component ghost outlines on back for easy soldering orientation
+          const gGhost = el('g', { opacity: 0.36, 'pointer-events': 'none' }, gTraces);
+          leds.forEach(led => {
+            const p1 = holePos(led.col, led.row);
+            const p2 = holePos(led.col + 1, led.row + 1);
+            const cx = (p1.x + p2.x) / 2;
+            const cy = (p1.y + p2.y) / 2;
+            el('circle', { cx, cy, r: 18, fill: 'none', stroke: '#f8fafc', 'stroke-width': 1, 'stroke-dasharray': '3 3' }, gGhost);
+            if (state.showLedNumbers) {
+              const t = el('text', {
+                x: cx, y: cy + 3.5, 'text-anchor': 'middle',
+                fill: '#f8fafc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700
+              }, gGhost);
+              t.textContent = String(led.idx);
+            }
+          });
+        }
+      }
+
+      // Render Front-Side Physical Components
+      function renderComponents(isBack, isXray, leds) {
+        if (isBack) return;
+        const compAlpha = isXray ? 0.56 : 1.0;
+
+        // 1. ATtiny85 DIP-8 (Cols 06 & 09, Rows H-K)
+        {
+          const comp = COMPONENTS.attiny85;
+          const pLTop = holePos(6, 8);
+          const pRBot = holePos(9, 11);
+          const gIc = el('g', { class: 'svg-interactive', opacity: compAlpha, filter: isXray ? '' : 'url(#compShadow)' }, gComponents);
+
+          [8, 9, 10, 11].forEach(r => {
+            const pl = holePos(6, r);
+            const pr = holePos(9, r);
+            el('rect', { x: pl.x - 3, y: pl.y - 3, width: 12, height: 6, rx: 1.5, fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 0.7 }, gIc);
+            el('rect', { x: pr.x - 9, y: pr.y - 3, width: 12, height: 6, rx: 1.5, fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 0.7 }, gIc);
+          });
+
+          const bx = pLTop.x + 6;
+          const by = pLTop.y - 11;
+          const bw = (pRBot.x - pLTop.x) - 12;
+          const bh = (pRBot.y - pLTop.y) + 22;
+          el('rect', { x: bx, y: by, width: bw, height: bh, rx: 4, fill: 'url(#icBodyGrad)', stroke: '#334155', 'stroke-width': 1.2 }, gIc);
+          el('path', { d: `M ${bx + bw/2 - 9} ${by} A 9 9 0 0 0 ${bx + bw/2 + 9} ${by}`, fill: '#070a10', stroke: '#475569', 'stroke-width': 1 }, gIc);
+          el('circle', { cx: bx + 11, cy: by + 12, r: 2.5, fill: '#94a3b8' }, gIc);
+
+          const t1 = el('text', {
+            x: bx + bw / 2, y: by + bh / 2 - 4, 'text-anchor': 'middle',
+            fill: '#e2e8f0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700
+          }, gIc);
+          t1.textContent = 'ATtiny85';
+          const t2 = el('text', {
+            x: bx + bw / 2, y: by + bh / 2 + 10, 'text-anchor': 'middle',
+            fill: '#64748b', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8
+          }, gIc);
+          t2.textContent = '20PU · 8MHz';
+
+          bindInspectorEvents(gIc, comp);
+        }
+
+        // 2. 330Ω Data Resistor (Col 08, Rows L-P: 08L-08P)
+        {
+          const comp = COMPONENTS.resistor;
+          const pTop = holePos(8, 12);
+          const pBot = holePos(8, 16);
+          const gRes = el('g', { class: 'svg-interactive', opacity: compAlpha, filter: isXray ? '' : 'url(#compShadow)' }, gComponents);
+
+          el('line', { x1: pTop.x, y1: pTop.y, x2: pBot.x, y2: pBot.y, stroke: '#cbd5e1', 'stroke-width': 3.2, 'stroke-linecap': 'round' }, gRes);
+          const cy = (pTop.y + pBot.y) / 2;
+          el('rect', { x: pTop.x - 8, y: cy - 26, width: 16, height: 52, rx: 6, fill: '#e6c28b', stroke: '#926c3a', 'stroke-width': 1 }, gRes);
+
+          // 330Ω bands: Orange - Orange - Brown - Gold
+          [[-16, '#f97316'], [-6, '#f97316'], [4, '#78350f'], [16, '#eab308']].forEach(([dy, col]) => {
+            el('rect', { x: pTop.x - 7.6, y: cy + dy - 2.2, width: 15.2, height: 4.4, fill: col }, gRes);
+          });
+
+          const rl = el('text', {
+            x: pTop.x + 15, y: cy + 3, 'text-anchor': 'start',
+            fill: '#fcd34d', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8, 'font-weight': 700
+          }, gRes);
+          rl.textContent = '330Ω';
+
+          bindInspectorEvents(gRes, comp);
+        }
+
+        // 3. 3-Pin SPDT Mini Slide Switch (Bottom-Left: 01S-03S, CLICKABLE!)
+        {
+          const comp = COMPONENTS.powerSwitch;
+          const p1 = holePos(1, 19);
+          const p3 = holePos(3, 19);
+          const cx = (p1.x + p3.x) / 2;
+          const cy = p1.y;
+          const gSw = el('g', { class: 'svg-interactive', opacity: compAlpha, filter: isXray ? '' : 'url(#compShadow)' }, gComponents);
+
+          el('rect', { x: p1.x - 10, y: cy - 13, width: (p3.x - p1.x) + 20, height: 26, rx: 4, fill: '#94a3b8', stroke: '#334155', 'stroke-width': 1.2 }, gSw);
+          el('rect', { x: cx - 22, y: cy - 6.5, width: 44, height: 13, rx: 2.5, fill: '#0f172a' }, gSw);
+
+          const nubX = state.powerOn ? (cx + 2) : (cx - 19);
+          el('rect', {
+            x: nubX, y: cy - 8.5, width: 17, height: 17, rx: 2.5,
+            fill: state.powerOn ? '#10b981' : '#475569', stroke: '#f8fafc', 'stroke-width': 1
+          }, gSw);
+          el('line', { x1: nubX + 6, y1: cy - 5, x2: nubX + 6, y2: cy + 5, stroke: '#0f172a', 'stroke-width': 1.2 }, gSw);
+          el('line', { x1: nubX + 11, y1: cy - 5, x2: nubX + 11, y2: cy + 5, stroke: '#0f172a', 'stroke-width': 1.2 }, gSw);
+
+          const swLbl = el('text', {
+            x: cx, y: cy - 17, 'text-anchor': 'middle',
+            fill: state.powerOn ? '#34d399' : '#94a3b8',
+            'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 700
+          }, gSw);
+          swLbl.textContent = state.powerOn ? 'PWR: ON' : 'PWR: OFF';
+
+          bindInspectorEvents(gSw, comp, true);
+          gSw.addEventListener('click', (e) => {
+            e.stopPropagation();
+            togglePower();
+          });
+        }
+
+        // 4. 6x6 mm Tactile Push Button (Bottom-Right: 12R-14T, CLICKABLE!)
+        {
+          const comp = COMPONENTS.tactileButton;
+          const pTL = holePos(12, 18);
+          const pBR = holePos(14, 20);
+          const cx = (pTL.x + pBR.x) / 2;
+          const cy = (pTL.y + pBR.y) / 2;
+          const gBtn = el('g', { class: 'svg-interactive', opacity: compAlpha, filter: isXray ? '' : 'url(#compShadow)' }, gComponents);
+
+          [[12, 18], [14, 18], [12, 20], [14, 20]].forEach(([c, r]) => {
+            const p = holePos(c, r);
+            el('circle', { cx: p.x, cy: p.y, r: 4.5, fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 0.8 }, gBtn);
+          });
+
+          el('rect', { x: cx - 25, y: cy - 25, width: 50, height: 50, rx: 5, fill: '#cbd5e1', stroke: '#334155', 'stroke-width': 1.3 }, gBtn);
+          [[-18, -18], [18, -18], [-18, 18], [18, 18]].forEach(([dx, dy]) => {
+            el('circle', { cx: cx + dx, cy: cy + dy, r: 2.6, fill: '#1e293b' }, gBtn);
+          });
+          el('circle', { cx, cy, r: 14.5, fill: '#1e293b', stroke: '#0f172a', 'stroke-width': 1.8 }, gBtn);
+          el('circle', { cx: cx - 3, cy: cy - 3, r: 4.8, fill: '#475569', opacity: 0.5 }, gBtn);
+
+          const bLbl = el('text', {
+            x: cx, y: cy - 30, 'text-anchor': 'middle',
+            fill: '#c084fc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 700
+          }, gBtn);
+          bLbl.textContent = 'MODE BTN';
+
+          bindInspectorEvents(gBtn, comp, true);
+
+          let clickTimer = null;
+          gBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (clickTimer) {
+              clearTimeout(clickTimer);
+              clickTimer = null;
+              cycleColor();
+              showToast(`Double-click → Color: ${ALL_CYCLE_COLORS[state.colorIdx].name}`);
+            } else {
+              clickTimer = setTimeout(() => {
+                clickTimer = null;
+                cyclePattern();
+                showToast(`Single-click → Pattern: ${formatPatternName(state.pattern)}`);
+              }, 230);
+            }
+          });
+        }
+
+        // 5. DIFFUSED 5mm WS2812D-F5 RGB LEDs (18 or 12)
+        leds.forEach((led) => {
+          const pTL = holePos(led.col, led.row);
+          const pBR = holePos(led.col + 1, led.row + 1);
+          const cx = (pTL.x + pBR.x) / 2;
+          const cy = (pTL.y + pBR.y) / 2;
+          // 5mm LED outer flange (~5.8mm diameter -> radius = 2.9mm * (28/2.54) = ~32px? Wait: 2.54mm = 28px -> 5mm diameter = 55px? No!
+          // Let's scale LED dome authentically: 1 pitch = 2.54mm = 28px -> 5.0mm body radius = 2.5mm = 27.5px, flange = 2.9mm = 31.9px!
+          // Wait: let's check visual spacing: at 5.68mm center-to-center = 62.6px. With radius 29.5px (diameter 59px), 5.68mm pairs nearly kiss cleanly (3.6px margin), showing real physical density!
+          const flangeR = 28.5;
+          const domeR   = 23.5;
+
+          const gLed = el('g', { class: 'svg-interactive' }, gComponents);
+
+          // Splayed silver legs to exact 2x2 holes
+          Object.entries(led.pins).forEach(([pinName, [pc, pr]]) => {
+            const pp = holePos(pc, pr);
+            el('line', { x1: cx, y1: cy, x2: pp.x, y2: pp.y, stroke: '#cbd5e1', 'stroke-width': 2.0, opacity: isXray ? 0.92 : 0.72 }, gLed);
+            const pinColor = pinName === 'VDD' ? '#ef4444' : (pinName === 'GND' ? '#38bdf8' : '#f59e0b');
+            el('circle', { cx: pp.x, cy: pp.y, r: 3.3, fill: pinColor, stroke: '#090d14', 'stroke-width': 0.8, opacity: isXray ? 0.95 : 0.88 }, gLed);
+          });
+
+          // 5mm Diffused Bottom Rim / Flange
+          const flange = el('circle', {
+            cx, cy, r: flangeR,
+            fill: '#e2e8f0', 'fill-opacity': isXray ? 0.34 : 0.78,
+            stroke: '#94a3b8', 'stroke-width': 1.25,
+            filter: isXray ? '' : 'url(#compShadow)'
+          }, gLed);
+
+          // Milky Diffused Dome
+          const dome = el('circle', {
+            cx, cy, r: domeR,
+            fill: 'url(#ledOffDome)', 'fill-opacity': isXray ? 0.56 : 0.95
+          }, gLed);
+
+          // Dynamic Glowing Inner Core
+          const glowCore = el('circle', {
+            cx, cy, r: domeR - 0.5,
+            fill: 'rgb(255,15,115)', opacity: 0
+          }, gLed);
+
+          // Specular plastic dome highlight
+          el('ellipse', {
+            cx: cx - 7, cy: cy - 7.5, rx: 6.2, ry: 3.6,
+            transform: `rotate(-35 ${cx - 7} ${cy - 7.5})`,
+            fill: '#ffffff', opacity: 0.62, 'pointer-events': 'none'
+          }, gLed);
+
+          // Optional LED Index Badge
+          let numLabel = null;
+          if (state.showLedNumbers) {
+            numLabel = el('text', {
+              x: cx, y: cy + 3.8, 'text-anchor': 'middle',
+              fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace',
+              'font-size': 10.5, 'font-weight': 800, 'pointer-events': 'none'
+            }, gLed);
+            numLabel.textContent = String(led.idx);
+          }
+
+          // Wide optical halo + hot bloom center
+          const halo = el('circle', {
+            cx, cy, r: 34, fill: 'rgb(255,15,115)', opacity: 0, filter: 'url(#ledHaloFilter)'
+          }, gLedGlows);
+          const hotSpot = el('circle', {
+            cx, cy, r: 9.5, fill: '#ffffff', opacity: 0, filter: 'url(#traceGlow)'
+          }, gLedGlows);
+
+          ledDomNodes.push({ idx: led.idx, flange, dome, glowCore, halo, hotSpot, numLabel });
+          bindInspectorEvents(gLed, led);
+        });
+      }
+
+      // Render Mechanical Clearance Overlay (5.68mm Rim-Kiss vs 7.18-7.62mm Open + 1mm Stagger Badges)
+      function renderClearanceOverlay(leds) {
+        const n = leds.length;
+        for (let i = 0; i < n; i++) {
+          const a = leds[i];
+          const b = leds[(i + 1) % n];
+          const distMm = ledSpacingMm(a, b);
+          const isRimKiss = distMm < 6.1; // 5.68mm pairs
+
+          const pa = holePos(a.col + 0.5, a.row + 0.5);
+          const pb = holePos(b.col + 0.5, b.row + 0.5);
+          const mx = (pa.x + pb.x) / 2;
+          const my = (pa.y + pb.y) / 2;
+          const lineCol = isRimKiss ? '#f59e0b' : '#34d399';
+
+          el('line', {
+            x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y,
+            stroke: lineCol, 'stroke-width': isRimKiss ? 2.6 : 1.8,
+            'stroke-dasharray': isRimKiss ? '4 2.5' : '3 3',
+            opacity: 0.92
+          }, gClearance);
+
+          // Compact mm pill midpoint badge
+          el('rect', {
+            x: mx - 17, y: my - 7.5, width: 34, height: 14, rx: 4,
+            fill: '#020617', stroke: lineCol, 'stroke-width': 1
+          }, gClearance);
+          const t = el('text', {
+            x: mx, y: my + 2.5, 'text-anchor': 'middle',
+            fill: lineCol, 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5, 'font-weight': 700
+          }, gClearance);
+          t.textContent = `${distMm.toFixed(2)}`;
+        }
+
+        // Alternating 1mm Stagger Height Badges on each LED (Even = 0mm flush, Odd = +1mm)
+        leds.forEach(led => {
+          const p = holePos(led.col + 0.5, led.row + 0.5);
+          const isRaised = led.idx % 2 === 1;
+          const col = isRaised ? '#fbbf24' : '#34d399';
+          el('rect', {
+            x: p.x - 16, y: p.y + 13, width: 32, height: 12, rx: 3,
+            fill: '#020617', 'fill-opacity': 0.9, stroke: col, 'stroke-width': 0.9
+          }, gClearance);
+          const t = el('text', {
+            x: p.x, y: p.y + 21.5, 'text-anchor': 'middle',
+            fill: col, 'font-family': 'JetBrains Mono, monospace', 'font-size': 7, 'font-weight': 700
+          }, gClearance);
+          t.textContent = isRaised ? '+1mm' : '0mm';
+        });
+      }
+
+      // =========================================================================
+      // 8. LIVE HOVER TOOLTIP + CLICK-TO-PIN INSPECTOR
+      // =========================================================================
+      const tooltipEl = document.getElementById('hoverTooltip');
+
+      function positionTooltip(evt) {
+        if (tooltipEl.classList.contains('hidden')) return;
+        const pad = 16;
+        let x = evt.clientX + pad;
+        let y = evt.clientY + pad;
+        const rect = tooltipEl.getBoundingClientRect();
+        if (x + rect.width > window.innerWidth - 12) x = evt.clientX - rect.width - pad;
+        if (y + rect.height > window.innerHeight - 12) y = evt.clientY - rect.height - pad;
+        tooltipEl.style.left = `${Math.max(8, x)}px`;
+        tooltipEl.style.top  = `${Math.max(8, y)}px`;
+      }
+
+      function showHoverTooltip(item, evt) {
+        const titleEl = document.getElementById('ttTitle');
+        const coordEl = document.getElementById('ttCoord');
+        const bodyEl  = document.getElementById('ttBody');
+
+        if (item.idx !== undefined) {
+          const leds = activeLeds();
+          const n = leds.length;
+          const prev = leds[(item.idx - 1 + n) % n];
+          const next = leds[(item.idx + 1) % n];
+          const dPrev = ledSpacingMm(item, prev);
+          const dNext = ledSpacingMm(item, next);
+          const stagger = item.idx % 2 === 1 ? '+1.0 mm raised' : '0.0 mm flush';
+
+          titleEl.textContent = item.label;
+          coordEl.textContent = `${fmtCoord(item.col, item.row)}–${fmtCoord(item.col + 1, item.row + 1)}`;
+          bodyEl.innerHTML = `
+            <div class="grid grid-cols-2 gap-1 font-mono text-[10px]">
+              <span class="text-amber-300">DIN: ${fmtCoord(...item.pins.DIN)}</span>
+              <span class="text-red-400">VCC: ${fmtCoord(...item.pins.VDD)}</span>
+              <span class="text-sky-400">GND: ${fmtCoord(...item.pins.GND)}</span>
+              <span class="text-amber-200">DOUT: ${fmtCoord(...item.pins.DOUT)}</span>
+            </div>
+            <div class="pt-1 border-t border-slate-800 text-[10px] font-mono flex justify-between">
+              <span>Prev #${prev.idx}: <strong class="${dPrev < 6.1 ? 'text-amber-300' : 'text-emerald-300'}">${dPrev.toFixed(2)} mm</strong></span>
+              <span>Next #${next.idx}: <strong class="${dNext < 6.1 ? 'text-amber-300' : 'text-emerald-300'}">${dNext.toFixed(2)} mm</strong></span>
+            </div>
+            <div class="text-[10px] text-slate-400">Stagger Height: <strong class="text-slate-200">${stagger}</strong></div>
+          `;
+        } else {
+          titleEl.textContent = item.name;
+          coordEl.textContent = item.coords.split('·')[0].trim();
+          bodyEl.innerHTML = `<p class="text-[10.5px] text-slate-300 leading-snug">${item.summary.slice(0, 130)}...</p>`;
+        }
+
+        tooltipEl.classList.remove('hidden');
+        if (evt) positionTooltip(evt);
+      }
+
+      function hideHoverTooltip() {
+        tooltipEl.classList.add('hidden');
+      }
+
+      function bindInspectorEvents(svgGroup, item, skipClickPin = false) {
+        svgGroup.addEventListener('mouseenter', (evt) => {
+          state.hoveredItem = item;
+          showHoverTooltip(item, evt);
+          if (!state.pinnedItem) {
+            updateInspectorPanel(item, false);
+            renderSelectionHighlights();
+          }
+        });
+        svgGroup.addEventListener('mousemove', positionTooltip);
+        svgGroup.addEventListener('mouseleave', () => {
+          state.hoveredItem = null;
+          hideHoverTooltip();
+          if (!state.pinnedItem) renderSelectionHighlights();
+        });
+        if (!skipClickPin) {
+          svgGroup.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.pinnedItem = item;
+            updateInspectorPanel(item, true);
+            renderSelectionHighlights();
+          });
+        }
+      }
+
+      function updateInspectorPanel(item, isPinned) {
+        const titleEl = document.getElementById('inspTitle');
+        const badgeEl = document.getElementById('inspCoordBadge');
+        const sumEl   = document.getElementById('inspSummary');
+        const gridEl  = document.getElementById('inspPinGrid');
+        document.getElementById('btnClearPin').classList.toggle('hidden', !isPinned);
+
+        if (item.idx !== undefined) {
+          const leds = activeLeds();
+          const n = leds.length;
+          const prev = leds[(item.idx - 1 + n) % n];
+          const next = leds[(item.idx + 1) % n];
+          const dPrev = ledSpacingMm(item, prev);
+          const dNext = ledSpacingMm(item, next);
+          const mirrorIdx = (n - item.idx) % n;
+          const staggerTxt = item.idx % 2 === 1
+            ? '<strong class="text-amber-300">+1.0 mm raised</strong> (cardstock shim)'
+            : '<strong class="text-emerald-300">0.0 mm flush</strong> against perfboard';
+
+          titleEl.textContent = item.label;
+          badgeEl.textContent = `2×2 Block ${fmtCoord(item.col, item.row)}–${fmtCoord(item.col + 1, item.row + 1)}`;
+          sumEl.innerHTML = `Center <span class="font-mono text-white">(${item.col + 0.5}, ${item.row + 0.5})</span> · Mirror partner: <strong class="text-pink-300">LED ${mirrorIdx}</strong> · Recommended solder height: ${staggerTxt}. Spacing: Prev (#${prev.idx}) = <span class="font-mono ${dPrev < 6.1 ? 'text-amber-300' : 'text-emerald-300'}">${dPrev.toFixed(2)} mm</span>, Next (#${next.idx}) = <span class="font-mono ${dNext < 6.1 ? 'text-amber-300' : 'text-emerald-300'}">${dNext.toFixed(2)} mm</span>.`;
+
+          const pinInfo = [
+            { k: 'DIN',  cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40', desc: item.idx === 0 ? 'Receives data from 330Ω Resistor bottom leg (08P)' : `Data IN from LED ${item.idx - 1} DOUT (${fmtCoord(...prev.pins.DOUT)})` },
+            { k: 'VDD',  cls: 'bg-red-500/20 text-red-300 border-red-500/40',       desc: 'Inner VCC (+V) Heart Bus Ring' },
+            { k: 'GND',  cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40',       desc: 'Outer GND (0V) Heart Bus Ring' },
+            { k: 'DOUT', cls: 'bg-amber-500/20 text-amber-200 border-amber-500/40', desc: item.idx === n - 1 ? 'End of daisy-chain (NC — leave unsoldered)' : `Data OUT to LED ${item.idx + 1} DIN (${fmtCoord(...next.pins.DIN)})` },
+          ];
+
+          gridEl.innerHTML = pinInfo.map(pi => `
+            <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col gap-0.5">
+              <div class="flex items-center justify-between">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${pi.cls}">${pi.k}</span>
+                <span class="font-mono text-xs font-bold text-white">Hole ${fmtCoord(...item.pins[pi.k])}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-snug">${pi.desc}</p>
+            </div>
+          `).join('');
+        } else {
+          titleEl.textContent = item.name;
+          badgeEl.textContent = item.coords;
+          sumEl.textContent = item.summary;
+          const colorMap = {
+            red:    'bg-red-500/20 text-red-300 border-red-500/40',
+            sky:    'bg-sky-500/20 text-sky-300 border-sky-500/40',
+            amber:  'bg-amber-500/20 text-amber-300 border-amber-500/40',
+            purple: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+            slate:  'bg-slate-700/40 text-slate-300 border-slate-600/50',
+          };
+          gridEl.innerHTML = item.pins.map(p => `
+            <div class="p-2 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col gap-0.5">
+              <div class="flex items-center justify-between">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${colorMap[p.color] || colorMap.slate}">${p.label}</span>
+                <span class="font-mono text-xs font-bold text-white">${fmtCoord(...p.coord)}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 leading-snug">${p.role}</p>
+            </div>
+          `).join('');
+        }
+      }
+
+      function renderSelectionHighlights() {
+        while (gHighlights.firstChild) gHighlights.removeChild(gHighlights.firstChild);
+        const active = state.pinnedItem || state.hoveredItem;
+        if (!active) return;
+
+        if (active.idx !== undefined) {
+          const colMap = { DIN: '#f59e0b', VDD: '#ef4444', GND: '#38bdf8', DOUT: '#fbbf24' };
+          Object.entries(active.pins).forEach(([pinName, [c, r]]) => {
+            const p = holePos(c, r);
+            el('circle', { cx: p.x, cy: p.y, r: 11.5, fill: 'none', stroke: colMap[pinName], 'stroke-width': 2.5, class: 'pad-highlight' }, gHighlights);
+            el('rect', { x: p.x - 15, y: p.y - 23, width: 30, height: 13, rx: 3.5, fill: '#020617', stroke: colMap[pinName], 'stroke-width': 1 }, gHighlights);
+            const t = el('text', {
+              x: p.x, y: p.y - 13.5, 'text-anchor': 'middle',
+              fill: colMap[pinName], 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5, 'font-weight': 700
+            }, gHighlights);
+            t.textContent = pinName;
+          });
+        } else {
+          const colMap = { red: '#ef4444', sky: '#38bdf8', amber: '#f59e0b', purple: '#c084fc', slate: '#94a3b8' };
+          active.pins.forEach(pin => {
+            const p = holePos(...pin.coord);
+            el('circle', { cx: p.x, cy: p.y, r: 10.5, fill: 'none', stroke: colMap[pin.color] || '#34d399', 'stroke-width': 2.2, class: 'pad-highlight' }, gHighlights);
+          });
+        }
+      }
+
+      document.getElementById('perfboardSvg').addEventListener('click', () => {
+        if (state.pinnedItem) {
+          state.pinnedItem = null;
+          document.getElementById('btnClearPin').classList.add('hidden');
+          renderSelectionHighlights();
+        }
+      });
+      document.getElementById('btnClearPin').addEventListener('click', () => {
+        state.pinnedItem = null;
+        document.getElementById('btnClearPin').classList.add('hidden');
+        renderSelectionHighlights();
+      });
+
+      // =========================================================================
+      // 9. 60 FPS SYMMETRIC ANIMATION ENGINE & EXACT REAL-TIME CURRENT GAUGE
+      // =========================================================================
+      function hslToRgb(h, s, l) {
+        h = ((h % 360) + 360) % 360;
+        const c = (1 - Math.abs(2 * l - 1)) * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = l - c / 2;
+        let r = 0, g = 0, b = 0;
+        if (h < 60)      { r = c; g = x; b = 0; }
+        else if (h < 120){ r = x; g = c; b = 0; }
+        else if (h < 180){ r = 0; g = c; b = x; }
+        else if (h < 240){ r = 0; g = x; b = c; }
+        else if (h < 300){ r = x; g = 0; b = c; }
+        else             { r = c; g = 0; b = x; }
+        return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
+      }
+
+      let smoothedTotalMa = 30;
+      let smoothedActiveMa = 10;
+      let lastMeterUpdate = 0;
+
+      function animate(ts) {
+        const t = ts * 0.001;
+        const n = state.density;
+        const half = n / 2; // 9 for 18 LEDs, 6 for 12 LEDs
+        const brightFactor = state.brightnessPct / 100;
+
+        // Optional slow pink-biased color cycling
+        let baseR = state.r, baseG = state.g, baseB = state.b;
+        if (state.autoColorCycle && state.powerOn) {
+          const hue = (325 + Math.sin(t * 0.45) * 45 + t * 18) % 360;
+          const c = hslToRgb(hue, 0.94, 0.53);
+          baseR = c.r; baseG = c.g; baseB = c.b;
+        }
+
+        let activeRgbMa = 0;
+
+        for (let i = 0; i < n; i++) {
+          let r = baseR, g = baseG, b = baseB;
+          let level = 0;
+
+          // Symmetrical distance from Bottom Tip (0) to Top Dip (half): 0..half
+          const symDist = Math.min(i, n - i);
+
+          if (!state.powerOn) {
+            level = 0;
+          } else if (state.pattern === 'heartbeat') {
+            // Double-thump lub-dub cardiac pulse (1.35s period)
+            const cyc = (t % 1.35) / 1.35;
+            const beat1 = Math.exp(-Math.pow((cyc - 0.14) / 0.055, 2));
+            const beat2 = 0.78 * Math.exp(-Math.pow((cyc - 0.30) / 0.065, 2));
+            level = Math.min(1, 0.16 + 0.84 * Math.max(beat1, beat2));
+          } else if (state.pattern === 'symfill') {
+            // Smoothly fills from Bottom Tip (0) up both left & right halves simultaneously to Top Dip (9)
+            const cyc = (t * 0.42) % 1;
+            if (cyc < 0.62) {
+              const progress = (cyc / 0.62) * (half + 1.2);
+              level = Math.max(0, Math.min(1, (progress - symDist) * 1.15));
+            } else if (cyc < 0.78) {
+              // Brief full-heart shimmer at peak fill
+              level = 0.85 + 0.15 * Math.sin((cyc - 0.62) * Math.PI * 12);
+            } else {
+              // Smooth fade drain from top down
+              const drain = (cyc - 0.78) / 0.22;
+              level = Math.max(0, (1 - drain) * 0.9);
+            }
+          } else if (state.pattern === 'twincomets') {
+            // Two opposite glowing comets racing around the 18-LED heart (180° apart)
+            const h1 = (t * 8.5) % n;
+            const h2 = (h1 + half) % n;
+            const d1 = (h1 - i + n) % n;
+            const d2 = (h2 - i + n) % n;
+            const tail = 3.8;
+            const l1 = d1 < tail ? Math.pow(1 - d1 / tail, 1.8) : 0;
+            const l2 = d2 < tail ? Math.pow(1 - d2 / tail, 1.8) : 0;
+            level = Math.max(0.03, Math.max(l1, l2));
+          } else if (state.pattern === 'sparkle') {
+            // Luxury twinkling glow — ultra low current (only a few glints peak at once)
+            const seed = state.sparkleSeeds[i];
+            const glint = Math.pow(Math.max(0, Math.sin(t * seed.speed + seed.phase)), 8);
+            const shimmer = Math.pow(Math.max(0, Math.sin(t * (seed.speed * 1.43) + seed.phase * 1.7)), 10);
+            level = 0.06 + 0.94 * Math.max(glint, shimmer);
+            // Delicate pearl-pink highlight on peak twinkle
+            const boost = Math.max(glint, shimmer);
+            r = Math.min(255, Math.round(r + boost * 35));
+            g = Math.min(255, Math.round(g + boost * 70));
+            b = Math.min(255, Math.round(b + boost * 65));
+          } else if (state.pattern === 'chase') {
+            // Classic 3-LED glowing clockwise tail
+            const head = (t * 9.0) % n;
+            const dist = (head - i + n) % n;
+            level = dist < 3.4 ? Math.pow(1 - dist / 3.4, 1.65) : 0.02;
+          } else if (state.pattern === 'solid') {
+            level = 1.0;
+          }
+
+          const effLevel = level * brightFactor;
+          state.ledLiveColors[i] = { r, g, b, a: effLevel };
+
+          if (state.powerOn) {
+            // Exact WS2812D-F5 active RGB draw: 20mA per channel at 255
+            activeRgbMa += ((r + g + b) / 255) * 20 * effLevel;
+          }
+        }
+
+        // Quiescent current: 1.0 mA per LED (18 mA for 18 LEDs, 12 mA for 12 LEDs) + 3.5 mA ATtiny85 @ 8MHz
+        const idleMa = state.powerOn ? (n * 1.0 + 3.5) : 0;
+        const instantTotalMa = idleMa + activeRgbMa;
+
+        smoothedActiveMa = smoothedActiveMa * 0.88 + activeRgbMa * 0.12;
+        smoothedTotalMa  = smoothedTotalMa * 0.88 + instantTotalMa * 0.12;
+
+        applyLedVisuals();
+
+        if (ts - lastMeterUpdate > 95) {
+          lastMeterUpdate = ts;
+          updateCurrentGauge(smoothedTotalMa, idleMa, smoothedActiveMa);
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      // Apply live optical glow to SVG LED nodes
+      function applyLedVisuals() {
+        if (!ledDomNodes.length) return;
+        const isXray = state.viewMode === 'xray';
+
+        for (let i = 0; i < ledDomNodes.length; i++) {
+          const node = ledDomNodes[i];
+          const col = state.ledLiveColors[i];
+
+          if (!state.powerOn || col.a <= 0.004) {
+            node.glowCore.setAttribute('opacity', '0');
+            node.halo.setAttribute('opacity', '0');
+            node.hotSpot.setAttribute('opacity', '0');
+            node.flange.setAttribute('stroke', '#94a3b8');
+            if (node.numLabel) node.numLabel.setAttribute('fill', '#0f172a');
+            continue;
+          }
+
+          // Perceptual gamma lift so 20% real PWM still reads richly luminous on screen
+          const vis = Math.min(1, Math.pow(col.a, 0.50));
+          const rgb = `rgb(${col.r}, ${col.g}, ${col.b})`;
+
+          node.glowCore.setAttribute('fill', rgb);
+          node.glowCore.setAttribute('opacity', (vis * (isXray ? 0.76 : 0.95)).toFixed(3));
+          node.halo.setAttribute('fill', rgb);
+          node.halo.setAttribute('opacity', (vis * (isXray ? 0.52 : 0.86)).toFixed(3));
+          node.hotSpot.setAttribute('opacity', (vis * 0.65).toFixed(3));
+          node.flange.setAttribute('stroke', rgb);
+          if (node.numLabel) node.numLabel.setAttribute('fill', vis > 0.42 ? '#ffffff' : '#0f172a');
+        }
+      }
+
+      // Update live mA telemetry bar & safety verdict
+      function updateCurrentGauge(totalMa, idleMa, activeMa) {
+        const prof = POWER_PROFILES[state.powerSource];
+        const n = state.density;
+        const brightFactor = state.brightnessPct / 100;
+        const peakMa = state.powerOn
+          ? (n * 1.0 + 3.5 + n * ((state.r + state.g + state.b) / 255) * 20 * brightFactor)
+          : 0;
+
+        document.getElementById('currentReadout').textContent = `${totalMa.toFixed(1)} mA`;
+        document.getElementById('idleMaReadout').textContent = idleMa.toFixed(1);
+        document.getElementById('activeMaReadout').textContent = activeMa.toFixed(1);
+        document.getElementById('peakCurrentReadout').textContent = `${Math.round(peakMa)} mA`;
+
+        const pct = Math.min(100, (totalMa / prof.gaugeMaxMa) * 100);
+        const bar = document.getElementById('currentBar');
+        const badge = document.getElementById('batterySafetyBadge');
+
+        bar.style.width = `${pct.toFixed(1)}%`;
+        document.getElementById('safeLineMarker').style.left = `${Math.min(96, (prof.safeMa / prof.gaugeMaxMa) * 100)}%`;
+        document.getElementById('burstLineMarker').style.left = `${Math.min(98, (prof.burstMa / prof.gaugeMaxMa) * 100)}%`;
+        document.getElementById('limitLabels').textContent = `Safe ≤${prof.safeMa} mA · Burst ≤${prof.burstMa} mA`;
+
+        if (!state.powerOn) {
+          bar.className = 'h-full rounded-full transition-all duration-100 bg-slate-600';
+          badge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+          badge.textContent = 'Standby (0 µA)';
+        } else if (totalMa <= prof.safeMa) {
+          bar.className = 'h-full rounded-full transition-all duration-100 bg-emerald-400';
+          badge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+          badge.textContent = 'Safe';
+        } else if (totalMa <= prof.burstMa) {
+          bar.className = 'h-full rounded-full transition-all duration-100 bg-amber-400';
+          badge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40';
+          badge.textContent = 'Borderline';
+        } else {
+          bar.className = 'h-full rounded-full transition-all duration-100 bg-red-500';
+          badge.className = 'text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-300 border border-red-500/45';
+          badge.textContent = 'Brown-Out Risk';
+        }
+      }
+
+      // 1-Click Auto-Safe Brightness Calculator
+      function applyAutoSafeBrightness() {
+        const prof = POWER_PROFILES[state.powerSource];
+        const n = state.density;
+        const idleMa = n * 1.0 + 3.5;
+        // Pattern average duty-cycle multipliers
+        const dutyMap = {
+          solid: 1.0,
+          heartbeat: 0.44,
+          symfill: 0.56,
+          twincomets: 0.24,
+          chase: 0.14,
+          sparkle: 0.19,
+        };
+        const duty = dutyMap[state.pattern] || 0.5;
+        const maxRgbAt100 = Math.max(1, n * ((state.r + state.g + state.b) / 255) * 20 * duty);
+        // Target 88% of safe continuous limit so peaks stay solidly inside the green zone
+        const budgetMa = Math.max(4, prof.safeMa * 0.88 - idleMa);
+        const safePct = Math.max(5, Math.min(100, Math.floor((budgetMa / maxRgbAt100) * 100)));
+
+        state.brightnessPct = safePct;
+        document.getElementById('sliderBright').value = safePct;
+        syncBrightnessReadout();
+        updateCodeSnippet();
+        showToast(`Auto-Safe Brightness set to ${safePct}% for ${prof.name.split('(')[0].trim()}`);
+      }
+
+      // =========================================================================
+      // 10. UI RENDERERS, CONTROLS & READY-TO-FLASH ATTINY85 SKETCH
+      // =========================================================================
+      function renderPresetButtons() {
+        const makeBtn = (p, globalIdx) => {
+          const active = state.r === p.r && state.g === p.g && state.b === p.b;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `px-2.5 py-2 rounded-xl border text-left transition flex items-center gap-2 ${
+            active
+              ? 'bg-slate-800 border-pink-400/80 ring-1 ring-pink-400/30'
+              : 'bg-slate-950/75 border-slate-800 hover:border-slate-700'
+          }`;
+          btn.innerHTML = `
+            <span class="w-4 h-4 rounded-full shrink-0 border border-white/25" style="background: rgb(${p.r},${p.g},${p.b}); box-shadow: 0 0 8px rgba(${p.r},${p.g},${p.b},0.7);"></span>
+            <span class="min-w-0 flex-1">
+              <span class="block text-[11px] font-semibold text-slate-100 truncate">${p.name}</span>
+              <span class="block text-[9.5px] font-mono text-slate-400">${p.r},${p.g},${p.b}</span>
+            </span>
+          `;
+          btn.addEventListener('click', () => {
+            state.colorIdx = globalIdx;
+            state.autoColorCycle = false;
+            document.getElementById('toggleAutoColorCycle').checked = false;
+            setColor(p.r, p.g, p.b, p.name);
+          });
+          return btn;
+        };
+
+        const pinkWrap = document.getElementById('pinkPresetGrid');
+        const altWrap  = document.getElementById('altPresetGrid');
+        pinkWrap.innerHTML = '';
+        altWrap.innerHTML  = '';
+        PINK_PRESETS.forEach((p, i) => pinkWrap.appendChild(makeBtn(p, i)));
+        ALT_PRESETS.forEach((p, i)  => altWrap.appendChild(makeBtn(p, PINK_PRESETS.length + i)));
+      }
+
+      function setColor(r, g, b, labelName = null) {
+        state.r = r; state.g = g; state.b = b;
+        document.getElementById('sliderR').value = r;
+        document.getElementById('sliderG').value = g;
+        document.getElementById('sliderB').value = b;
+        document.getElementById('valR').textContent = r;
+        document.getElementById('valG').textContent = g;
+        document.getElementById('valB').textContent = b;
+
+        const rgb = `rgb(${r}, ${g}, ${b})`;
+        const hex = `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+        const matched = ALL_CYCLE_COLORS.find(p => p.r === r && p.g === g && p.b === b);
+        const name = labelName || (matched ? matched.name : 'Custom Pink Mix');
+
+        ['liveColorSwatch', 'animColorDot'].forEach(id => {
+          const node = document.getElementById(id);
+          node.style.background = rgb;
+          node.style.boxShadow = `0 0 12px ${rgb}`;
+        });
+        document.getElementById('liveHexText').textContent = hex;
+        document.getElementById('animColorName').textContent = name;
+        document.getElementById('animColorRgb').textContent = `RGB(${r}, ${g}, ${b}) · ${hex}`;
+
+        renderPresetButtons();
+        updateCodeSnippet();
+      }
+
+      function syncBrightnessReadout() {
+        const byteVal = Math.round((state.brightnessPct / 100) * 255);
+        document.getElementById('valBright').textContent = `${state.brightnessPct}% (${byteVal}/255)`;
+      }
+
+      function updateCodeSnippet() {
+        const n = state.density;
+        const half = n / 2;
+        const brightByte = Math.round((state.brightnessPct / 100) * 255);
+        const { r, g, b } = state;
+        const hex = `#${[r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+
+        document.getElementById('codeSnippet').textContent =
+`// =========================================================================
+// ${n}-LED Max-Density Heart Keychain — ATtiny85 @ 8MHz (Internal Oscillator)
+// Pin 5 (PB0) -> 330Ω (08L-08P) -> LED 0 Bottom Tip DIN (08Q)
+// Pin 2 (PB3) -> 6x6mm Tactile Button (12R-14T) -> GND
+// Controls: Single-Click = Next Pattern | Double-Click = Next Color
+// Always boots on your calibrated Pink (${hex})!
+// =========================================================================
+#include <Adafruit_NeoPixel.h>
+
+#define DATA_PIN     0     // ATtiny85 PB0 (Physical Pin 5 @ 09K)
+#define BTN_PIN      3     // ATtiny85 PB3 (Physical Pin 2 @ 06I)
+#define NUM_LEDS    ${n}     // LED 0 = Tip, LED ${half} = Dip, mirror(i) = ${n} - i
+#define BRIGHTNESS  ${brightByte}    // ${state.brightnessPct}% cap (${POWER_PROFILES[state.powerSource].name.split('(')[0].trim()})
+
+Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN, NEO_GRB + NEO_KHZ800);
+
+// Index 0 is ALWAYS your chosen signature Pink!
+const uint8_t PALETTE[][3] = {
+  {${r}, ${g}, ${b}},   // 0: Main Pink (${hex})
+  {255, 55, 125}, // 1: Sakura Pastel
+  {255, 0,  85},  // 2: Rose Magenta
+  {235, 0,  175}, // 3: Cyber Fuchsia
+  {175, 25, 255}, // 4: Lavender
+  {0,  210, 255}  // 5: Ice Cyan
+};
+const uint8_t NUM_COLORS = sizeof(PALETTE) / 3;
+
+uint8_t modeIdx  = 0; // 0:Heartbeat 1:SymFill 2:TwinComets 3:Sparkle 4:Chase 5:Solid
+uint8_t colorIdx = 0; // Always boots on Pink (index 0)
+
+// Single-click vs Double-click button state machine
+bool lastBtn = HIGH;
+uint32_t pressTime = 0, releaseTime = 0;
+uint8_t clickCount = 0;
+
+uint32_t scaledColor(float k) {
+  k = constrain(k, 0.0f, 1.0f);
+  return strip.Color(
+    (uint8_t)(PALETTE[colorIdx][0] * k),
+    (uint8_t)(PALETTE[colorIdx][1] * k),
+    (uint8_t)(PALETTE[colorIdx][2] * k)
+  );
+}
+
+void pollButton() {
+  bool cur = digitalRead(BTN_PIN);
+  uint32_t now = millis();
+  if (lastBtn == HIGH && cur == LOW && (now - pressTime) > 40) {
+    pressTime = now;
+  } else if (lastBtn == LOW && cur == HIGH && (now - pressTime) > 35) {
+    clickCount++;
+    releaseTime = now;
+  }
+  lastBtn = cur;
+
+  if (clickCount > 0 && (now - releaseTime) > 260) {
+    if (clickCount == 1) modeIdx  = (modeIdx + 1) % 6;           // Short click: Pattern
+    else                 colorIdx = (colorIdx + 1) % NUM_COLORS; // Double click: Color
+    clickCount = 0;
+  }
+}
+
+void setup() {
+  pinMode(BTN_PIN, INPUT_PULLUP);
+  strip.begin();
+  strip.setBrightness(BRIGHTNESS);
+  strip.clear();
+  strip.show();
+}
+
+void loop() {
+  pollButton();
+  uint32_t ms = millis();
+  float t = ms * 0.001f;
+
+  for (uint8_t i = 0; i < NUM_LEDS; i++) {
+    uint8_t sym = min(i, (uint8_t)(NUM_LEDS - i));
+    float lvl = 0.0f;
+
+    switch (modeIdx) {
+      case 0: { // Heartbeat Pulse (lub-dub)
+        uint16_t p = ms % 1350;
+        if (p < 180)      lvl = 0.2f + 0.8f * sinf((p / 180.0f) * 3.1415f);
+        else if (p > 260 && p < 460) lvl = 0.2f + 0.65f * sinf(((p - 260) / 200.0f) * 3.1415f);
+        else              lvl = 0.16f;
+        break;
+      }
+      case 1: { // Symmetric Fill (Tip 0 -> Dip ${half})
+        uint8_t step = (ms / 120) % (${half} + 6);
+        lvl = (sym <= step && step <= ${half} + 3) ? 1.0f : 0.05f;
+        break;
+      }
+      case 2: { // Twin Comets (180 deg apart)
+        uint8_t h1 = (ms / 95) % NUM_LEDS;
+        uint8_t h2 = (h1 + ${half}) % NUM_LEDS;
+        uint8_t d1 = (h1 + NUM_LEDS - i) % NUM_LEDS;
+        uint8_t d2 = (h2 + NUM_LEDS - i) % NUM_LEDS;
+        lvl = max(d1 < 4 ? (4 - d1) * 0.25f : 0.03f, d2 < 4 ? (4 - d2) * 0.25f : 0.03f);
+        break;
+      }
+      case 3: { // Pink Sparkle (Ultra-Low Current!)
+        float w = 0.5f + 0.5f * sinf(t * (1.8f + (i % 4) * 0.5f) + i * 2.1f);
+        lvl = 0.06f + 0.94f * (w * w * w * w);
+        break;
+      }
+      case 4: { // Clockwise Chase (3-LED tail)
+        uint8_t h = (ms / 90) % NUM_LEDS;
+        uint8_t d = (h + NUM_LEDS - i) % NUM_LEDS;
+        lvl = (d < 3) ? (3 - d) * 0.33f : 0.02f;
+        break;
+      }
+      case 5: { // Solid Glow
+        lvl = 1.0f;
+        break;
+      }
+    }
+    strip.setPixelColor(i, scaledColor(lvl));
+  }
+  strip.show();
+  delay(20);
+}`;
+      }
+
+      function togglePower() {
+        state.powerOn = !state.powerOn;
+        const btn = document.getElementById('btnPowerToggle');
+        const dot = document.getElementById('powerDot');
+        const lbl = document.getElementById('powerLabel');
+        if (state.powerOn) {
+          btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]';
+          lbl.textContent = 'PWR: ON';
+        } else {
+          btn.className = 'flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all bg-slate-800/80 border-slate-700 text-slate-400 hover:bg-slate-800';
+          dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-500';
+          lbl.textContent = 'PWR: OFF';
+        }
+        renderBoard();
+      }
+
+      function setPattern(pat) {
+        state.pattern = pat;
+        document.querySelectorAll('.pattern-btn').forEach(btn => {
+          const act = btn.dataset.pattern === pat;
+          btn.classList.toggle('bg-pink-500/15', act);
+          btn.classList.toggle('border-pink-500/55', act);
+          btn.classList.toggle('text-pink-100', act);
+          btn.classList.toggle('bg-slate-950/75', !act);
+          btn.classList.toggle('border-slate-800', !act);
+          btn.classList.toggle('text-slate-200', !act);
+        });
+      }
+
+      function cyclePattern() {
+        setPattern(PATTERNS[(PATTERNS.indexOf(state.pattern) + 1) % PATTERNS.length]);
+      }
+
+      function cycleColor() {
+        state.colorIdx = (state.colorIdx + 1) % ALL_CYCLE_COLORS.length;
+        const c = ALL_CYCLE_COLORS[state.colorIdx];
+        setColor(c.r, c.g, c.b, c.name);
+      }
+
+      function formatPatternName(key) {
+        return {
+          heartbeat: 'Heartbeat Pulse',
+          symfill: 'Symmetric Fill',
+          twincomets: 'Twin Comets',
+          sparkle: 'Pink Sparkle',
+          chase: 'Clockwise Chase',
+          solid: 'Solid Glow'
+        }[key] || key;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const box = document.getElementById('toastBox');
+        document.getElementById('toastText').textContent = msg;
+        box.classList.remove('opacity-0', 'translate-y-2');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.add('opacity-0', 'translate-y-2'), 2300);
+      }
+
+      // =========================================================================
+      // 11. EVENT WIRING
+      // =========================================================================
+      // Density Comparison Toggle (18 MAX vs 12 Original)
+      document.querySelectorAll('.density-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.density = Number(btn.dataset.density);
+          state.pinnedItem = null;
+          document.getElementById('btnClearPin').classList.add('hidden');
+          document.querySelectorAll('.density-btn').forEach(b => {
+            const act = Number(b.dataset.density) === state.density;
+            b.className = act
+              ? 'density-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-pink-600 text-white shadow-sm'
+              : 'density-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800';
+          });
+          updateCodeSnippet();
+          renderBoard();
+          showToast(state.density === 18 ? 'Switched to 18-LED Max-Density Heart' : 'Switched to 12-LED Original Comparison');
+        });
+      });
+
+      // View Mode Switcher (Front / Back / X-Ray)
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.viewMode = btn.dataset.view;
+          document.querySelectorAll('.view-btn').forEach(b => {
+            const act = b.dataset.view === state.viewMode;
+            b.className = act
+              ? 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm'
+              : 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800';
+          });
+          renderBoard();
+        });
+      });
+
+      // Trace Layer & Clearance Toggles
+      [
+        ['layerVcc', 'vcc'],
+        ['layerGnd', 'gnd'],
+        ['layerData', 'data'],
+        ['layerCtrl', 'ctrl'],
+        ['layerClearance', 'clearance'],
+      ].forEach(([id, key]) => {
+        document.getElementById(id).addEventListener('change', (e) => {
+          state.layers[key] = e.target.checked;
+          if (key === 'clearance') {
+            document.getElementById('clearanceBanner').classList.toggle('hidden', !e.target.checked);
+          }
+          renderBoard();
+        });
+      });
+
+      document.getElementById('toggleLedNumbers').addEventListener('change', (e) => {
+        state.showLedNumbers = e.target.checked;
+        renderBoard();
+      });
+
+      // Right-Panel Lab Tabs
+      document.querySelectorAll('.lab-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.tab;
+          document.querySelectorAll('.lab-tab').forEach(t => {
+            const act = t.dataset.tab === target;
+            t.className = act
+              ? 'lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition bg-slate-800 text-white shadow-sm'
+              : 'lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-white hover:bg-slate-900';
+          });
+          document.querySelectorAll('.tab-panel').forEach(p => {
+            p.classList.toggle('hidden', p.id !== `tab-${target}`);
+          });
+        });
+      });
+
+      // Power & Battery Controls
+      document.getElementById('btnPowerToggle').addEventListener('click', togglePower);
+      document.getElementById('powerSourceSelect').addEventListener('change', (e) => {
+        state.powerSource = e.target.value;
+        document.getElementById('powerSourceSpecs').innerHTML = POWER_PROFILES[state.powerSource].specsHtml;
+        updateCodeSnippet();
+        renderBoard();
+      });
+      document.getElementById('sliderBright').addEventListener('input', (e) => {
+        state.brightnessPct = Number(e.target.value);
+        syncBrightnessReadout();
+        updateCodeSnippet();
+      });
+      document.getElementById('btnAutoSafe').addEventListener('click', applyAutoSafeBrightness);
+
+      // Pattern & Button Simulator Controls
+      document.querySelectorAll('.pattern-btn').forEach(btn => {
+        btn.addEventListener('click', () => setPattern(btn.dataset.pattern));
+      });
+      document.getElementById('btnSimShortPress').addEventListener('click', () => {
+        cyclePattern();
+        showToast(`Pattern: ${formatPatternName(state.pattern)}`);
+      });
+      document.getElementById('btnSimDoubleClick').addEventListener('click', () => {
+        cycleColor();
+        showToast(`Color: ${ALL_CYCLE_COLORS[state.colorIdx].name}`);
+      });
+      document.getElementById('toggleAutoColorCycle').addEventListener('change', (e) => {
+        state.autoColorCycle = e.target.checked;
+      });
+
+      // Pink Shade Lab RGB Sliders
+      const onRgbInput = () => {
+        state.autoColorCycle = false;
+        document.getElementById('toggleAutoColorCycle').checked = false;
+        setColor(
+          Number(document.getElementById('sliderR').value),
+          Number(document.getElementById('sliderG').value),
+          Number(document.getElementById('sliderB').value)
+        );
+      };
+      document.getElementById('sliderR').addEventListener('input', onRgbInput);
+      document.getElementById('sliderG').addEventListener('input', onRgbInput);
+      document.getElementById('sliderB').addEventListener('input', onRgbInput);
+
+      // Copy Sketch Button (iframe-safe document.execCommand('copy'))
+      document.getElementById('btnCopyCode').addEventListener('click', () => {
+        const helper = document.getElementById('copyHelper');
+        helper.value = document.getElementById('codeSnippet').textContent;
+        helper.select();
+        helper.setSelectionRange(0, 99999);
+        try {
+          document.execCommand('copy');
+          showToast(`Copied ${state.density}-LED ATtiny85 Arduino sketch!`);
+        } catch (err) {
+          showToast('Select the sketch block to copy manually.');
+        }
+      });
+
+      // =========================================================================
+      // 12. BOOT WORKBENCH
+      // =========================================================================
+      renderPresetButtons();
+      syncBrightnessReadout();
+      updateCodeSnippet();
+      renderBoard();
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>
