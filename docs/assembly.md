@@ -70,7 +70,7 @@ Disconnect power, set `PWR OFF`, align the flashed `ATtiny85` notch **RIGHT in B
 1. Scrub all rear flux off with `90–99%` IPA and cotton swabs; let dry completely.
 2. Apply **2 overlapping layers of 20 mm Kapton tape** over the top (`Rows A–H`) and bottom (`Rows M–T`) rear zones, **leaving the center socket bay (`Rows I–L`) exposed**.
 3. Mount the two flat `CR2032` holders onto `Rows A–H` and `Rows M–T` over thin plastic/foam tape.
-4. Wire holders in series (`Top + -> Bot -`), solder `Bot +` to `07T` and `Top -` to `10T`, insulate those two pads with small Kapton strips, insert two Panasonic `CR2032` cells, and test.
+4. Wire holders in series (`Top + -> Bot -`), solder `Bot +` to `07T` and `Top -` to `10T`, insulate those two pads with small Kapton strips, insert two Energizer `ECR2032` primary cells (keep Panasonic `CR2032` cells as spare reserve), and test.
 5. **Optional Acrylic Backplate (`3x M2 x 16 mm` screws + `M2` nuts):** On the three non-keyring corners, insert an `M2 x 16 mm` screw from the front, lock `Nut 1` behind the perfboard, spin `Nut 2` out ~10 mm, fit a `4 x 6 cm x 2 mm` clear acrylic plate, and tighten `Nut 3` behind the acrylic. Attach the keychain split ring to the top-right corner hole.
 
 ---

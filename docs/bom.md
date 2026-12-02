@@ -15,7 +15,7 @@
 | `SW_MODE` | Mode Tactile Switch | `6 x 6 x 5.5 mm`, 4-pin through-hole | Front `01R–03T` | 1 | 1 |
 | `SW_COLOR` | Color Tactile Switch | `6 x 6 x 5.5 mm`, 4-pin through-hole | Front `12R–14T` | 1 | 1 |
 | `BH1–BH2` | Battery Holders | Flat PCB-mount `CR2032` coin-cell holder | Rear `Rows A–H` and `Rows M–T` | 2 | 2 |
-| `BT1–BT2` | Coin Batteries | `CR2032` 3 V primary lithium (Panasonic) | Wired in series (`07T` `+`, `10T` `-`) | 2 | 2 |
+| `BT1–BT2` | Coin Batteries | `Energizer ECR2032` 3 V primary lithium (235 mAh; backup: Panasonic `CR2032`) | Wired in series (`07T` `+`, `10T` `-`) | 2 | 2 |
 | `PCB1` | Perfboard Substrate | `4 x 6 cm` double-sided FR-4, `14 x 20` holes, 2.54 mm pitch | Full board | 1 | 1 |
 | `W_RED` | VCC Bus Wire | `30 AWG` insulated wrapping wire, Red | Rear inner VCC ring | ~0.5 m | ~0.45 m |
 | `W_BLU` | GND Bus Wire | `30 AWG` insulated wrapping wire, Blue | Rear outer GND ring | ~0.6 m | ~0.55 m |
@@ -43,7 +43,8 @@ Tracks total units purchased across orders against the units allocated to one 12
 | `SPDT` 3-Pin Slide Switch | 5 | 1 | 4 | pcs | 2.50 | Makers Electronics |
 | `6 x 6 x 5.5 mm` 4-Pin Tactile Push Button | 10 | 2 | 8 | pcs | 1.00 | Makers Electronics |
 | `CR2032` PCB Battery Holder | 3 | 2 | 1 | pcs | 5.00 | Makers Electronics |
-| Panasonic `CR2032` 3 V Lithium Battery | 4 | 2 | 2 | pcs | 15.00 | Micro Ohm Electronics |
+| Energizer `ECR2032` 3 V Lithium Battery | 2 | 2 | 0 | pcs | 60.00 | Local Retail |
+| Panasonic `CR2032` 3 V Lithium Battery (Reserve) | 4 | 0 | 4 | pcs | 15.00 | Micro Ohm Electronics |
 | `M2 x 16 mm` Machine Screw | 4 | 3 | 1 | pcs | 1.50 | Micro Ohm Electronics |
 | `M2` Hex Nut | 24 | 9 | 15 | pcs | 0.25 | Micro Ohm Electronics |
 | `4 x 6 cm` Double-Sided FR-4 Perfboard | 3 | 1 | 2 | pcs | 20.00 | Pre-owned |
