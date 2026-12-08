@@ -61,6 +61,11 @@ input[type="range"].lab-slider::-moz-range-thumb {
 ::-webkit-scrollbar-thumb { background: #26334a; border-radius: 9999px; }
 ::-webkit-scrollbar-thumb:hover { background: #3b4f73; }
 
+select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
 /* ===== TUTORIAL MODE PANEL ===== */
 #tutorialPanel {
   position: fixed;
@@ -69,20 +74,78 @@ input[type="range"].lab-slider::-moz-range-thumb {
   right: 0;
   z-index: 45;
   background: rgba(10, 14, 23, 0.97);
-  border-top: 1.5px solid rgba(255, 15, 115, 0.35);
+  border-top: 1.5px solid rgba(255, 15, 115, 0.45);
+  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.65);
   backdrop-filter: blur(16px);
   transform: translateY(100%);
-  transition: transform 0.32s cubic-bezier(0.4, 0, 0.2, 1);
-  max-height: 55vh;
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.25s;
+  max-height: 46vh;
   display: flex;
   flex-direction: column;
 }
 #tutorialPanel.tut-open {
   transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+}
+#tutorialPanel.tut-minimized {
+  max-height: none;
+  bottom: auto;
+}
+#tutorialPanel.tut-minimized #tutPanel-body {
+  display: none;
 }
 #tutPanel-body {
   overflow-y: auto;
   flex: 1 1 auto;
+}
+
+/* Desktop side-by-side Build Guide: docks cleanly into the right column so 100% of the perfboard stays visible on the left! */
+@media (min-width: 1024px) {
+  #tutorialPanel {
+    top: 84px;
+    right: max(16px, calc((100vw - 1400px) / 2 + 24px));
+    bottom: 16px;
+    left: auto;
+    width: min(552px, calc(41.666667vw - 26px));
+    max-height: calc(100vh - 100px);
+    border: 1.5px solid rgba(255, 15, 115, 0.45);
+    border-radius: 1rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    transform: translateX(calc(100% + 48px));
+  }
+  #tutorialPanel.tut-open {
+    transform: translateX(0);
+  }
+  #tutorialPanel.tut-minimized {
+    bottom: auto;
+    max-height: none;
+  }
+  #tutorialPanel #tutPanel-body {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  #tutorialPanel #tutPanel-body > div {
+    grid-column: span 1 / span 1;
+  }
+  body.tutorial-active:not(.tutorial-minimized) main > aside {
+    opacity: 0.08;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  body.tutorial-active #perfboardSvg {
+    max-height: max(440px, calc(100vh - 305px));
+    width: auto;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  body.tutorial-active #toastBox {
+    right: auto;
+    left: 1.25rem;
+  }
 }
 
 @keyframes tutHighlightPulse {
@@ -117,22 +180,115 @@ input[type="range"].lab-slider::-moz-range-thumb {
   opacity: 0.5;
 }
 
-/* Dim non-highlighted layers during tutorial, with explicit overrides for wire & completion steps */
-body.tutorial-active #layerTracesBack,
-body.tutorial-active #layerBackPowerStage,
-body.tutorial-active #layerBackComponents,
-body.tutorial-active #layerComponentsFront,
-body.tutorial-active #layerLedGlows {
-  opacity: 0.28;
-  transition: opacity 0.25s ease;
+/* Stage-aware layer visibility during Build / Tutorial mode */
+/* Steps 1-2: Blank perfboard orientation */
+body.tutorial-active.tutorial-stage-blank #layerTracesBack,
+body.tutorial-active.tutorial-stage-blank #layerBackPowerStage,
+body.tutorial-active.tutorial-stage-blank #layerBackComponents,
+body.tutorial-active.tutorial-stage-blank #layerComponentsFront,
+body.tutorial-active.tutorial-stage-blank #layerLedGlows {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Steps 3-7: Back-mounted socket & passives (no traces or battery holders yet) */
+body.tutorial-active.tutorial-stage-back-parts #layerTracesBack,
+body.tutorial-active.tutorial-stage-back-parts #layerBackPowerStage,
+body.tutorial-active.tutorial-stage-back-parts #layerComponentsFront,
+body.tutorial-active.tutorial-stage-back-parts #layerLedGlows {
+  opacity: 0;
+  pointer-events: none;
+}
+body.tutorial-active.tutorial-stage-back-parts #layerBackComponents {
+  opacity: 0.92;
+}
+
+/* Step 8: Clean front inspect — 16 back-part solder dots clearly visible, no front LEDs/buttons yet */
+body.tutorial-active.tutorial-stage-front-dots #layerTracesBack,
+body.tutorial-active.tutorial-stage-front-dots #layerBackPowerStage,
+body.tutorial-active.tutorial-stage-front-dots #layerComponentsFront,
+body.tutorial-active.tutorial-stage-front-dots #layerLedGlows {
+  opacity: 0;
+  pointer-events: none;
+}
+body.tutorial-active.tutorial-stage-front-dots #layerBackComponents {
+  opacity: 1;
+}
+
+/* Steps 9-11: Front bottom controls only (MODE, PWR, COLOR — LEDs not placed yet) */
+body.tutorial-active.tutorial-stage-front-controls #layerTracesBack,
+body.tutorial-active.tutorial-stage-front-controls #layerBackPowerStage,
+body.tutorial-active.tutorial-stage-front-controls #layerLedGlows,
+body.tutorial-active.tutorial-stage-front-controls .front-led-group {
+  opacity: 0;
+  pointer-events: none;
+}
+body.tutorial-active.tutorial-stage-front-controls #layerBackComponents {
+  opacity: 0.55;
+}
+body.tutorial-active.tutorial-stage-front-controls #layerComponentsFront {
+  opacity: 1;
+}
+
+/* Step 12: Placing Front LEDs (unlit crisp domes so pin holes & indices stay readable) */
+body.tutorial-active.tutorial-stage-leds #layerTracesBack,
+body.tutorial-active.tutorial-stage-leds #layerBackPowerStage,
+body.tutorial-active.tutorial-stage-leds #layerLedGlows {
+  opacity: 0;
+  pointer-events: none;
+}
+body.tutorial-active.tutorial-stage-leds #layerBackComponents {
+  opacity: 0.35;
+}
+body.tutorial-active.tutorial-stage-leds #layerComponentsFront {
+  opacity: 0.92;
+}
+
+/* Steps 13-16: Back wiring (active wire net bright, back parts clear, battery holders hidden) */
+body.tutorial-active.tutorial-wire-step #layerBackPowerStage,
+body.tutorial-active.tutorial-wire-step #layerLedGlows {
+  opacity: 0;
+  pointer-events: none;
 }
 body.tutorial-active.tutorial-wire-step #layerTracesBack {
   opacity: 1 !important;
 }
+body.tutorial-active.tutorial-wire-step #layerBackComponents {
+  opacity: 0.58;
+}
+
+/* Steps 17-18: Multimeter check & insert ATtiny85 (full back traces + parts, no holders yet) */
+body.tutorial-active.tutorial-stage-back-full #layerBackPowerStage,
+body.tutorial-active.tutorial-stage-back-full #layerLedGlows {
+  opacity: 0;
+  pointer-events: none;
+}
+body.tutorial-active.tutorial-stage-back-full #layerTracesBack {
+  opacity: 0.65;
+}
+body.tutorial-active.tutorial-stage-back-full #layerBackComponents {
+  opacity: 0.95;
+}
+
+/* Step 19: Split Kapton insulation (show Kapton + holders softly, keep center socket crisp) */
+body.tutorial-active.tutorial-stage-kapton #layerBackPowerStage {
+  opacity: 0.92;
+}
+body.tutorial-active.tutorial-stage-kapton #layerTracesBack {
+  opacity: 0.45;
+}
+body.tutorial-active.tutorial-stage-kapton #layerBackComponents {
+  opacity: 0.95;
+}
+
+/* Step 20: Completed glowing keychain */
 body.tutorial-active.tutorial-complete-step #layerComponentsFront,
-body.tutorial-active.tutorial-complete-step #layerLedGlows {
+body.tutorial-active.tutorial-complete-step #layerLedGlows,
+body.tutorial-active.tutorial-complete-step #layerBackPowerStage,
+body.tutorial-active.tutorial-complete-step #layerBackComponents {
   opacity: 1 !important;
 }
+
 body.tutorial-active #layerSelectionHighlights,
 body.tutorial-active #layerTutorialHighlights {
   opacity: 1 !important;

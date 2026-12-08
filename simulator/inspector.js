@@ -53,7 +53,8 @@
     } else {
       titleEl.textContent = item.name;
       coordEl.textContent = item.side === 'back' ? 'BACK SIDE' : 'FRONT FACE';
-      bodyEl.innerHTML = `<p class="text-[10.5px] text-slate-300 leading-snug">${item.summary.slice(0, 145)}...</p>`;
+      const snip = item.summary.length > 145 ? `${item.summary.slice(0, 145)}…` : item.summary;
+      bodyEl.innerHTML = `<p class="text-[10.5px] text-slate-300 leading-snug">${snip}</p>`;
     }
 
     tooltipEl.classList.remove('hidden');
@@ -158,12 +159,27 @@
 
     if (active.idx !== undefined) {
       const colMap = { DIN: '#f59e0b', VDD: '#ef4444', GND: '#38bdf8', DOUT: '#fbbf24' };
+      const pTL = Sim.holePos(active.col, active.row);
+      const pBR = Sim.holePos(active.col + 1, active.row + 1);
+      const centerX = (pTL.x + pBR.x) / 2;
+      const centerY = (pTL.y + pBR.y) / 2;
+
       Object.entries(active.pins).forEach(([pinName, [c, r]]) => {
         const p = Sim.holePos(c, r);
+        const isTop = p.y < centerY;
+        const isLeft = p.x < centerX;
+        const lx = Math.max(24, Math.min(496, p.x + (isLeft ? -11 : 11)));
+        const ly = isTop ? (p.y - 25) : (p.y + 12);
+
         Sim.el('circle', { cx: p.x, cy: p.y, r: 11.5, fill: 'none', stroke: colMap[pinName], 'stroke-width': 2.5, class: 'pad-highlight' }, gHighlights);
-        Sim.el('rect', { x: p.x - 15, y: p.y - 23, width: 30, height: 13, rx: 3.5, fill: '#020617', stroke: colMap[pinName], 'stroke-width': 1 }, gHighlights);
+        Sim.el('line', {
+          x1: p.x, y1: isTop ? (p.y - 11.5) : (p.y + 11.5),
+          x2: lx, y2: isTop ? (ly + 13) : ly,
+          stroke: colMap[pinName], 'stroke-width': 1, 'stroke-opacity': 0.8
+        }, gHighlights);
+        Sim.el('rect', { x: lx - 16, y: ly, width: 32, height: 13, rx: 3.5, fill: '#020617', stroke: colMap[pinName], 'stroke-width': 1 }, gHighlights);
         const t = Sim.el('text', {
-          x: p.x, y: p.y - 13.5, 'text-anchor': 'middle',
+          x: lx, y: ly + 9.5, 'text-anchor': 'middle',
           fill: colMap[pinName], 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5, 'font-weight': 700
         }, gHighlights);
         t.textContent = pinName;
@@ -177,19 +193,19 @@
     }
   }
 
+  function clearPinnedSelection() {
+    Sim.state.pinnedItem = null;
+    document.getElementById('btnClearPin').classList.add('hidden');
+    const badgeEl = document.getElementById('inspCoordBadge');
+    if (badgeEl) badgeEl.textContent = 'Hover or click any LED / part';
+    renderSelectionHighlights();
+  }
+
   function initInspectorEvents() {
     document.getElementById('perfboardSvg').addEventListener('click', () => {
-      if (Sim.state.pinnedItem) {
-        Sim.state.pinnedItem = null;
-        document.getElementById('btnClearPin').classList.add('hidden');
-        renderSelectionHighlights();
-      }
+      if (Sim.state.pinnedItem) clearPinnedSelection();
     });
-    document.getElementById('btnClearPin').addEventListener('click', () => {
-      Sim.state.pinnedItem = null;
-      document.getElementById('btnClearPin').classList.add('hidden');
-      renderSelectionHighlights();
-    });
+    document.getElementById('btnClearPin').addEventListener('click', clearPinnedSelection);
   }
 
   Object.assign(Sim, {

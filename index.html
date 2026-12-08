@@ -4,30 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Heart Keychain Perfboard Simulator — Clean-Front &amp; Back-Socketed</title>
-  <!-- Tailwind CSS CDN -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
-          },
-          colors: {
-            labBg: '#070a10',
-            labSurface: '#0f141e',
-            labCard: '#141b29',
-            labBorder: '#232e42',
-          }
-        }
-      }
-    };
-  </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Self-contained stylesheets (100% offline / file:// compatible, zero CDN dependency) -->
+  <link rel="stylesheet" href="simulator/tailwind.css" />
   <link rel="stylesheet" href="simulator/styles.css" />
 </head>
 <body class="text-slate-100 font-sans antialiased min-h-screen flex flex-col">
@@ -255,8 +233,8 @@
             <g id="layerKeychain"></g>
             <g id="layerPcbSubstrate"></g>
             <g id="layerHolesAndSilkscreen"></g>
-            <g id="layerTracesBack"></g>
             <g id="layerBackPowerStage"></g>
+            <g id="layerTracesBack"></g>
             <g id="layerBackComponents"></g>
             <g id="layerComponentsFront"></g>
             <g id="layerClearanceOverlay" style="pointer-events: none;"></g>
@@ -576,7 +554,7 @@
   <!-- ===================================================================== -->
   <!-- INTERACTIVE TUTORIAL PANEL (Fixed Bottom Drawer)                      -->
   <!-- ===================================================================== -->
-  <div id="tutorialPanel" role="complementary" aria-label="Build Tutorial">
+  <div id="tutorialPanel" role="complementary" aria-label="Build Tutorial" aria-hidden="true">
     <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-slate-800/80 shrink-0">
       <div class="flex flex-wrap items-center gap-2.5">
         <span class="w-2.5 h-2.5 rounded-full bg-pink-400 shadow-[0_0_10px_#f472b6]"></span>
@@ -593,6 +571,10 @@
         <button id="tutNextBtn" type="button"
           class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-500 text-white transition">
           Next Step →
+        </button>
+        <button id="tutMinimizeBtn" type="button"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition border border-slate-700">
+          Minimize
         </button>
         <button id="tutCloseBtn" type="button"
           class="ml-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition border border-slate-700">

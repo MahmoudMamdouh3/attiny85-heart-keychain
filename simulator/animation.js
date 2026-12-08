@@ -125,6 +125,7 @@
     const state = Sim.state;
     const isXray = state.viewMode === 'xray';
     const vRail = state.liveVRail;
+    const unlitForPlacement = state.tutorialMode && document.body.classList.contains('tutorial-stage-leds');
 
     const brownout = state.powerOn && vRail < 2.7;
     let gFactor = 1.0;
@@ -138,7 +139,7 @@
       const node = ledDomNodes[i];
       const col = state.ledLiveColors[i];
 
-      if (!state.powerOn || brownout || col.a <= 0.004) {
+      if (!state.powerOn || unlitForPlacement || brownout || col.a <= 0.004) {
         node.glowCore.setAttribute('opacity', '0');
         node.halo.setAttribute('opacity', '0');
         node.hotSpot.setAttribute('opacity', '0');

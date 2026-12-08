@@ -35,6 +35,7 @@
         id: 1,
         title: 'Step 1 — Orient Your Blank 4×6 cm Perfboard',
         side: 'front',
+        stage: 'blank',
         holes: [],
         instr: `<p>Hold your <code>14×20</code> green perfboard <strong>vertically (portrait)</strong> with the corner keychain split-ring hole at the <strong>top-right</strong>.</p>
 <p>This side facing you is the <strong>Front (Clean Face)</strong>: columns run left-to-right <code>01 → 14</code>, and rows run top-to-bottom <code>A → T</code>.</p>
@@ -52,6 +53,7 @@
         id: 2,
         title: 'Step 2 — Flip to Back Face (Understand Mirroring)',
         side: 'back',
+        stage: 'blank',
         holes: [],
         instr: `<p>Flip the perfboard horizontally like turning the page of a book so the <strong>Back Face</strong> faces up. The keychain hole is now at the <strong>top-left</strong>.</p>
 <p>Because you flipped the board horizontally, the columns are <strong>mirrored</strong>: Column <code>14</code> is now on the <strong>LEFT</strong> edge, and Column <code>01</code> is on the <strong>RIGHT</strong> edge.</p>
@@ -68,6 +70,7 @@
         id: 3,
         title: 'Step 3 — Back: 8-Pin DIP IC Socket (06I–09L, Horizontal)',
         side: 'back',
+        stage: 'back-parts',
         holes: [
           pinItem(6, 9, 'P1·RST', 'slate'),
           pinItem(7, 9, 'P2·PB3', 'purple'),
@@ -99,6 +102,7 @@
         id: 4,
         title: 'Step 4 — Back: 0.1µF (104) Ceramic Cap (05J & 05L)',
         side: 'back',
+        stage: 'back-parts',
         holes: [
           pinItem(5, 10, 'GND', 'sky'),
           pinItem(5, 12, 'VCC', 'red'),
@@ -123,6 +127,7 @@
         id: 5,
         title: 'Step 5 — Back: 330Ω 1/4W Data Resistor (10I & 10L)',
         side: 'back',
+        stage: 'back-parts',
         holes: [
           pinItem(10, 9, 'OUT→DIN', 'amber'),
           pinItem(10, 12, 'IN←PB0', 'amber'),
@@ -147,6 +152,7 @@
         id: 6,
         title: 'Step 6 — Back: 1N4007 Voltage-Drop Diode (02N & 02Q)',
         side: 'back',
+        stage: 'back-parts',
         holes: [
           pinItem(2, 14, 'K(Band)', 'red'),
           pinItem(2, 17, 'A(Black)', 'purple'),
@@ -171,6 +177,7 @@
         id: 7,
         title: 'Step 7 — Back: 470µF 10V Cap Bent Flat (14O & 14P)',
         side: 'back',
+        stage: 'back-parts',
         holes: [
           pinItem(14, 15, '+ VCC', 'red'),
           pinItem(14, 16, '− GND', 'sky'),
@@ -195,9 +202,10 @@
         id: 8,
         title: 'Step 8 — Inspect Clean Front: 5 Back Parts (16 Solder Dots)',
         side: 'front',
+        stage: 'front-dots',
         holes: [
-          pinItem(6, 9, '', 'slate'), pinItem(7, 9, '', 'slate'), pinItem(8, 9, '', 'slate'), pinItem(9, 9, '', 'slate'),
-          pinItem(6, 12, '', 'slate'), pinItem(7, 12, '', 'slate'), pinItem(8, 12, '', 'slate'), pinItem(9, 12, '', 'slate'),
+          pinItem(6, 9, 'P1', 'slate'), pinItem(7, 9, '', 'slate'), pinItem(8, 9, '', 'slate'), pinItem(9, 9, 'P4', 'slate'),
+          pinItem(6, 12, 'P8', 'slate'), pinItem(7, 12, '', 'slate'), pinItem(8, 12, '', 'slate'), pinItem(9, 12, 'P5', 'slate'),
           pinItem(5, 10, 'C1', 'sky'), pinItem(5, 12, 'C1', 'red'),
           pinItem(10, 9, 'R1', 'amber'), pinItem(10, 12, 'R1', 'amber'),
           pinItem(2, 14, 'D1', 'red'), pinItem(2, 17, 'D1', 'purple'),
@@ -225,6 +233,7 @@
         id: 9,
         title: 'Step 9 — Front: MODE Push Button (01R–03T)',
         side: 'front',
+        stage: 'front-controls',
         holes: [
           pinItem(1, 18, 'SIG', 'purple'),
           pinItem(3, 18, 'SIG', 'purple'),
@@ -250,6 +259,7 @@
         id: 10,
         title: 'Step 10 — Front: PWR ON/OFF Slide Switch (06S–08S)',
         side: 'front',
+        stage: 'front-controls',
         holes: [
           pinItem(6, 19, 'OFF(NC)', 'slate'),
           pinItem(7, 19, 'COM', 'purple'),
@@ -275,6 +285,7 @@
         id: 11,
         title: 'Step 11 — Front: COLOR Push Button (12R–14T)',
         side: 'front',
+        stage: 'front-controls',
         holes: [
           pinItem(12, 18, 'SIG', 'purple'),
           pinItem(14, 18, 'SIG', 'purple'),
@@ -300,6 +311,7 @@
         id: 12,
         title: `Step 12 — Front: Place All ${n} WS2812D-F5 LEDs (+3 mm Standoff)`,
         side: 'front',
+        stage: 'leds',
         hasLedFocus: true,
         holes: [], // dynamically supplied by focusedLedIdx or all LEDs!
         instr: `<p>Each <strong>WS2812D-F5 5mm LED</strong> has 4 inline legs. Looking at the <strong>flat edge of the rim</strong> with legs down (standard Worldsemi pinout, verify 1 on breadboard first!), left-to-right is: <code>DOUT | VDD | GND | DIN</code> (longest = GND or check notch/flat side).</p>
@@ -388,6 +400,7 @@
           pinItem(3, 20, 'MOD·G', 'sky'),
           pinItem(5, 10, '0.1µF', 'sky'),
           pinItem(9, 9, 'P4·GND', 'sky'),
+          ...leds.map(l => pinItem(l.pins.GND[0], l.pins.GND[1], `L${l.idx}`, 'sky')),
         ],
         instr: `<p>Wire the <strong>Outer GND (0V) Bus</strong> in <strong>30 AWG Blue insulated wire</strong> (matches the Cyan trace):</p>
 <ul class="list-disc ml-4 space-y-0.5">
@@ -442,6 +455,7 @@
         id: 17,
         title: 'Step 17 — Mandatory Multimeter Safety Checks (Socket Still Empty!)',
         side: 'back',
+        stage: 'back-full',
         holes: [
           pinItem(2, 14, 'VCC(K)', 'red'),
           pinItem(10, 20, 'BATT−', 'sky'),
@@ -471,6 +485,7 @@
         id: 18,
         title: 'Step 18 — Insert Flashed ATtiny85-20PU Into Back Socket',
         side: 'back',
+        stage: 'back-full',
         holes: [
           pinItem(6, 9, 'P1(Notch)', 'cyan'),
           pinItem(7, 9, 'P2', 'purple'),
@@ -498,6 +513,7 @@
         id: 19,
         title: 'Step 19 — Flux Cleanup & Split Kapton Pocket Insulation',
         side: 'back',
+        stage: 'kapton',
         holes: [],
         instr: `<p>1. Dip cotton swabs in <strong>90–99% Isopropyl Alcohol</strong> and scrub sticky brown rosin flux off all Back solder joints. Let dry completely.</p>
 <p>2. Cut <strong>2 overlapping layers of Kapton tape</strong> over two separate rear zones so keys in your pocket can never short exposed wires or solder pads:</p>
@@ -550,8 +566,22 @@
   // -------------------------------------------------------------------------
   // TUTORIAL STATE
   // -------------------------------------------------------------------------
+  const STAGE_CLASSES = [
+    'tutorial-stage-blank',
+    'tutorial-stage-back-parts',
+    'tutorial-stage-front-dots',
+    'tutorial-stage-front-controls',
+    'tutorial-stage-leds',
+    'tutorial-stage-back-full',
+    'tutorial-stage-kapton',
+    'tutorial-wire-step',
+    'tutorial-complete-step',
+  ];
+
   const tutState = {
     open: false,
+    minimized: false,
+    inWireStep: false,
     stepIdx: 0,
     focusedLedIdx: null, // null = All LEDs, or 0..n-1 on Step 12
     checks: {},          // map stepId -> array of booleans
@@ -563,6 +593,49 @@
       tutState.checks[step.id] = Array(step.checkItems.length).fill(false);
     }
     return tutState.checks[step.id];
+  }
+
+  function syncTutorialPadding() {
+    const mainEl = document.querySelector('main');
+    const panelEl = document.getElementById('tutorialPanel');
+    const headerEl = document.querySelector('header');
+    if (!mainEl) return;
+    if (!tutState.open || !panelEl) {
+      mainEl.style.paddingBottom = '';
+      if (panelEl) {
+        panelEl.style.top = '';
+        panelEl.style.maxHeight = '';
+      }
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (window.innerWidth >= 1024) {
+        mainEl.style.paddingBottom = '';
+        const topOffset = headerEl ? Math.ceil(headerEl.getBoundingClientRect().height) + 12 : 96;
+        panelEl.style.top = `${topOffset}px`;
+        panelEl.style.maxHeight = tutState.minimized ? 'none' : `calc(100vh - ${topOffset + 16}px)`;
+      } else {
+        panelEl.style.top = '';
+        panelEl.style.maxHeight = '';
+        const h = Math.ceil(panelEl.getBoundingClientRect().height);
+        mainEl.style.paddingBottom = `${h + 28}px`;
+      }
+    });
+  }
+
+  function boxesOverlap(a, b, pad = 2.5) {
+    return !(
+      a.x + a.w + pad <= b.x ||
+      b.x + b.w + pad <= a.x ||
+      a.y + a.h + pad <= b.y ||
+      b.y + b.h + pad <= a.y
+    );
+  }
+
+  function boxHitsCircle(box, cx, cy, r) {
+    const nx = Math.max(box.x, Math.min(cx, box.x + box.w));
+    const ny = Math.max(box.y, Math.min(cy, box.y + box.h));
+    return Math.hypot(cx - nx, cy - ny) < r;
   }
 
   function renderStepHighlights(step) {
@@ -584,7 +657,6 @@
           pinItem(...led.pins.DOUT, 'DOUT', 'yellow'),
         ];
       } else {
-        // Highlight every LED center + 2x2 perimeter subtly with LED index badge
         leds.forEach(led => {
           const pTL = Sim.holePos(led.col, led.row);
           const pBR = Sim.holePos(led.col + 1, led.row + 1);
@@ -600,29 +672,148 @@
       }
     }
 
-    items.forEach(item => {
+    // 1. Resolve all pixel coordinates & draw pulsing pad rings first (underneath labels)
+    const resolved = items.map(item => {
       const [col, row] = item.coord;
       const stroke = COLOR_HEX[item.color] || '#22d3ee';
       const p = Sim.holePos(col, row);
+      return { item, stroke, p };
+    });
 
+    resolved.forEach(({ stroke, p }) => {
       Sim.el('circle', {
-        cx: p.x, cy: p.y, r: 12.5,
-        fill: 'none', stroke, 'stroke-width': 2.6,
+        cx: p.x, cy: p.y, r: 11.5,
+        fill: 'none', stroke, 'stroke-width': 2.5,
         class: 'tut-hole-ring',
       }, gTut);
+    });
 
-      if (item.label) {
-        const w = Math.max(32, item.label.length * 5.2 + 8);
-        Sim.el('rect', {
-          x: p.x - w / 2, y: p.y - 25, width: w, height: 13, rx: 3.5,
-          fill: '#020617', 'fill-opacity': 0.94, stroke, 'stroke-width': 1,
-        }, gTut);
-        const t = Sim.el('text', {
-          x: p.x, y: p.y - 15.5, 'text-anchor': 'middle',
-          fill: stroke, class: 'tut-hole-label',
-        }, gTut);
-        t.textContent = item.label;
+    // 2. Place every label pill using collision-free candidate scoring + leader line
+    const placedBoxes = [];
+    const h = 13.5;
+    const SVG_MIN_X = 6, SVG_MAX_X = 514, SVG_MIN_Y = 6, SVG_MAX_Y = 789;
+
+    resolved.forEach(({ item, stroke, p }) => {
+      if (!item.label) return;
+      const w = Math.max(28, Math.round(item.label.length * 4.9 + 9));
+
+      // Detect nearby highlighted pads above/below/left/right to bias preferred side away from neighbors
+      let hasAbove = false, hasBelow = false, hasLeft = false, hasRight = false;
+      resolved.forEach(other => {
+        if (other.p === p) return;
+        const dx = other.p.x - p.x;
+        const dy = other.p.y - p.y;
+        if (Math.abs(dx) < 34 && dy < 0 && dy > -90) hasAbove = true;
+        if (Math.abs(dx) < 34 && dy > 0 && dy < 90) hasBelow = true;
+        if (Math.abs(dy) < 20 && dx < 0 && dx > -40) hasLeft = true;
+        if (Math.abs(dy) < 20 && dx > 0 && dx < 40) hasRight = true;
+      });
+
+      const offsets = [];
+      const pushAbove = (dx, dy) => offsets.push([dx, -dy - h]);
+      const pushBelow = (dx, dy) => offsets.push([dx, dy]);
+      const pushRight = (dx, dy) => offsets.push([dx + w / 2, dy - h / 2]);
+      const pushLeft  = (dx, dy) => offsets.push([-dx - w / 2, dy - h / 2]);
+
+      const preferBelow = hasAbove && !hasBelow;
+      const xShift = hasLeft && !hasRight ? 18 : (hasRight && !hasLeft ? -18 : 0);
+
+      if (preferBelow) {
+        pushBelow(xShift, 15);
+        pushBelow(0, 15);
+        pushBelow(xShift, 31);
+        pushBelow(-26, 15);
+        pushBelow(26, 15);
+        pushBelow(-34, 31);
+        pushBelow(34, 31);
+        pushAbove(xShift, 15);
+      } else {
+        pushAbove(xShift, 15);
+        pushAbove(0, 15);
+        pushAbove(xShift, 31);
+        pushAbove(-26, 15);
+        pushAbove(26, 15);
+        pushAbove(-34, 31);
+        pushAbove(34, 31);
+        pushBelow(xShift, 15);
       }
+      pushRight(15, 0);
+      pushLeft(15, 0);
+      pushRight(15, -18);
+      pushLeft(15, -18);
+      pushRight(15, 18);
+      pushLeft(15, 18);
+      for (const dy of [47, 63, 79]) {
+        for (const dx of [0, -32, 32, -64, 64]) {
+          if (preferBelow) {
+            pushBelow(dx, dy);
+            pushAbove(dx, dy);
+          } else {
+            pushAbove(dx, dy);
+            pushBelow(dx, dy);
+          }
+        }
+      }
+
+      let best = null;
+      let bestScore = Infinity;
+
+      for (const [ox, oy] of offsets) {
+        let bx = p.x + ox - w / 2;
+        let by = p.y + oy;
+        bx = Math.max(SVG_MIN_X, Math.min(SVG_MAX_X - w, bx));
+        by = Math.max(SVG_MIN_Y, Math.min(SVG_MAX_Y - h, by));
+        const box = { x: bx, y: by, w, h };
+
+        let score = 0;
+        for (const pb of placedBoxes) {
+          if (boxesOverlap(box, pb, 2.5)) score += 10000;
+        }
+        for (const other of resolved) {
+          if (boxHitsCircle(box, other.p.x, other.p.y, 13.5)) score += 2000;
+        }
+        const cx = bx + w / 2;
+        const cy = by + h / 2;
+        score += Math.hypot(cx - p.x, cy - p.y) * 1.4;
+
+        if (score < bestScore) {
+          bestScore = score;
+          best = box;
+          if (score < 42) break;
+        }
+      }
+
+      placedBoxes.push(best);
+      const bx = best.x;
+      const by = best.y;
+      const cx = bx + w / 2;
+      const cy = by + h / 2;
+
+      // Subtle leader line from pad ring edge to nearest point on label pill
+      const nx = Math.max(bx, Math.min(p.x, bx + w));
+      const ny = Math.max(by, Math.min(p.y, by + h));
+      const dist = Math.hypot(nx - p.x, ny - p.y);
+      if (dist > 11.5) {
+        const ux = (nx - p.x) / dist;
+        const uy = (ny - p.y) / dist;
+        Sim.el('line', {
+          x1: (p.x + ux * 11.5).toFixed(1),
+          y1: (p.y + uy * 11.5).toFixed(1),
+          x2: nx.toFixed(1),
+          y2: ny.toFixed(1),
+          stroke, 'stroke-width': 1.1, 'stroke-opacity': 0.85,
+        }, gTut);
+      }
+
+      Sim.el('rect', {
+        x: bx.toFixed(1), y: by.toFixed(1), width: w, height: h, rx: 3.5,
+        fill: '#020617', 'fill-opacity': 0.95, stroke, 'stroke-width': 1,
+      }, gTut);
+      const t = Sim.el('text', {
+        x: cx.toFixed(1), y: (cy + 2.8).toFixed(1), 'text-anchor': 'middle',
+        fill: stroke, class: 'tut-hole-label',
+      }, gTut);
+      t.textContent = item.label;
     });
   }
 
@@ -787,24 +978,39 @@
     document.getElementById('tutPrevBtn').disabled = tutState.stepIdx === 0;
     updateChecklistProgress(step);
 
-    // Apply body classes for wire highlighting or completion glow
-    document.body.classList.toggle('tutorial-wire-step', Boolean(step.wireNet));
-    document.body.classList.toggle('tutorial-complete-step', Boolean(step.completeStep));
-
-    // Auto-manage wire layers cleanly
+    // Apply stage-aware body classes cleanly
+    document.body.classList.remove(...STAGE_CLASSES);
     if (step.wireNet) {
+      document.body.classList.add('tutorial-wire-step');
+    } else if (step.completeStep) {
+      document.body.classList.add('tutorial-complete-step');
+    } else if (step.stage) {
+      document.body.classList.add(`tutorial-stage-${step.stage}`);
+    }
+
+    // Auto-manage wire layers cleanly without double-rendering or clobbering manual non-wire toggles
+    if (step.wireNet) {
+      if (!tutState.inWireStep) {
+        const l = Sim.state.layers;
+        tutState.savedLayers = { vcc: l.vcc, gnd: l.gnd, data: l.data, ctrl: l.ctrl };
+      }
+      tutState.inWireStep = true;
       Sim.setLayerStates({
         vcc:  step.wireNet === 'vcc',
         gnd:  step.wireNet === 'gnd',
         data: step.wireNet === 'data',
         ctrl: step.wireNet === 'ctrl',
-      });
-    } else if (tutState.savedLayers) {
-      Sim.setLayerStates(tutState.savedLayers);
+      }, true);
+    } else if (tutState.inWireStep) {
+      tutState.inWireStep = false;
+      if (tutState.savedLayers) {
+        Sim.setLayerStates(tutState.savedLayers, true);
+      }
     }
 
-    // Auto-switch view (calls renderBoard -> renderTutorialOverlay)
+    // Auto-switch view (calls renderBoard -> renderTutorialOverlay once)
     Sim.setViewMode(step.side);
+    syncTutorialPadding();
   }
 
   function renderTutorialOverlay() {
@@ -814,39 +1020,76 @@
     renderStepHighlights(step);
   }
 
+  function refreshTutorialStep() {
+    if (!tutState.open) return;
+    const leds = Sim.activeLeds();
+    if (tutState.focusedLedIdx !== null && tutState.focusedLedIdx >= leds.length) {
+      tutState.focusedLedIdx = null;
+    }
+    renderStep();
+  }
+
+  function onBoardLedClick(led) {
+    if (!tutState.open) return false;
+    const steps = buildTutorialSteps();
+    const step = steps[tutState.stepIdx];
+    if (!step || !step.hasLedFocus) return false;
+    tutState.focusedLedIdx = tutState.focusedLedIdx === led.idx ? null : led.idx;
+    renderLedFocusBar(step);
+    renderStepHighlights(step);
+    syncTutorialPadding();
+    return true;
+  }
+
+  function setMinimized(minimized) {
+    tutState.minimized = minimized;
+    const panel = document.getElementById('tutorialPanel');
+    const minBtn = document.getElementById('tutMinimizeBtn');
+    if (panel) panel.classList.toggle('tut-minimized', minimized);
+    document.body.classList.toggle('tutorial-minimized', minimized);
+    if (minBtn) minBtn.textContent = minimized ? 'Expand' : 'Minimize';
+    syncTutorialPadding();
+  }
+
   function openTutorial() {
     const l = Sim.state.layers;
     tutState.savedLayers = { vcc: l.vcc, gnd: l.gnd, data: l.data, ctrl: l.ctrl };
+    tutState.inWireStep = false;
     tutState.open = true;
     Sim.state.tutorialMode = true;
 
-    document.getElementById('tutorialPanel').classList.add('tut-open');
+    const panel = document.getElementById('tutorialPanel');
+    panel.classList.add('tut-open');
+    panel.setAttribute('aria-hidden', 'false');
     document.body.classList.add('tutorial-active');
+    setMinimized(false);
 
     const btnToggle = document.getElementById('btnTutorialToggle');
     document.getElementById('btnTutorialLabel').textContent = 'Exit Guide';
     btnToggle.classList.add('bg-pink-600/20', 'border-pink-500/50', 'text-pink-300');
     btnToggle.classList.remove('bg-slate-900', 'border-slate-700', 'text-slate-300');
-    document.querySelector('main').style.paddingBottom = '260px';
 
     renderStep();
   }
 
   function closeTutorial() {
     tutState.open = false;
+    tutState.inWireStep = false;
     Sim.state.tutorialMode = false;
 
-    document.getElementById('tutorialPanel').classList.remove('tut-open');
-    document.body.classList.remove('tutorial-active', 'tutorial-wire-step', 'tutorial-complete-step');
+    const panel = document.getElementById('tutorialPanel');
+    panel.classList.remove('tut-open', 'tut-minimized');
+    panel.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('tutorial-active', 'tutorial-minimized', ...STAGE_CLASSES);
 
     const btnToggle = document.getElementById('btnTutorialToggle');
     document.getElementById('btnTutorialLabel').textContent = 'Build Guide';
     btnToggle.classList.remove('bg-pink-600/20', 'border-pink-500/50', 'text-pink-300');
     btnToggle.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-300');
-    document.querySelector('main').style.paddingBottom = '';
+    syncTutorialPadding();
 
     if (tutState.savedLayers) {
-      Sim.setLayerStates(tutState.savedLayers);
+      Sim.setLayerStates(tutState.savedLayers, true);
       tutState.savedLayers = null;
     }
     const gTut = document.getElementById('layerTutorialHighlights');
@@ -857,6 +1100,7 @@
   function initTutorial() {
     const btnToggle = document.getElementById('btnTutorialToggle');
     const btnClose  = document.getElementById('tutCloseBtn');
+    const btnMin    = document.getElementById('tutMinimizeBtn');
     const btnPrev   = document.getElementById('tutPrevBtn');
     const btnNext   = document.getElementById('tutNextBtn');
     const jumpEl    = document.getElementById('tutStepJump');
@@ -865,6 +1109,9 @@
       if (tutState.open) closeTutorial(); else openTutorial();
     });
     btnClose.addEventListener('click', closeTutorial);
+    if (btnMin) {
+      btnMin.addEventListener('click', () => setMinimized(!tutState.minimized));
+    }
 
     btnPrev.addEventListener('click', () => {
       if (tutState.stepIdx > 0) {
@@ -891,6 +1138,10 @@
       });
     }
 
+    window.addEventListener('resize', () => {
+      if (tutState.open) syncTutorialPadding();
+    });
+
     document.addEventListener('keydown', (e) => {
       if (!tutState.open) return;
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) {
@@ -906,6 +1157,8 @@
   Object.assign(Sim, {
     buildTutorialSteps,
     renderTutorialOverlay,
+    refreshTutorialStep,
+    onBoardLedClick,
     openTutorial,
     closeTutorial,
     initTutorial,

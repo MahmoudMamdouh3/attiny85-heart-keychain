@@ -194,7 +194,8 @@
   function renderBackBatteryPack(gBackPower, isBack, isXray) {
     const el = Sim.el;
     const holePos = Sim.holePos;
-    const gP = el('g', { class: 'svg-interactive', opacity: isBack ? 0.85 : 0.28 }, gBackPower);
+    const gP = el('g', { opacity: isBack ? 0.85 : 0.28, 'pointer-events': 'none' }, gBackPower);
+    const gHit = el('g', { class: 'svg-interactive', opacity: isBack ? 0.92 : 0.35 }, gBackPower);
 
     const pLeft  = holePos(1, 1);
     const pRight = holePos(14, 1);
@@ -232,17 +233,21 @@
       const pMid = holePos(7.5, 16.5);
       el('rect', {
         x: pMid.x - 95, y: pMid.y - 54, width: 190, height: 108, rx: 12,
-        fill: '#1e293b', 'fill-opacity': 0.72, stroke: '#94a3b8', 'stroke-width': 2, 'stroke-dasharray': isXray ? '6 4' : ''
+        fill: '#1e293b', 'fill-opacity': 0.62, stroke: '#94a3b8', 'stroke-width': 2, 'stroke-dasharray': isXray ? '6 4' : ''
       }, gP);
+      el('rect', {
+        x: pMid.x - 95, y: pMid.y - 54, width: 190, height: 108, rx: 12,
+        fill: 'none', stroke: 'transparent', 'stroke-width': 10, 'pointer-events': 'stroke'
+      }, gHit);
       const t1 = el('text', {
         x: pMid.x, y: pMid.y - 4, 'text-anchor': 'middle',
         fill: '#f8fafc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700
-      }, gP);
+      }, gHit);
       t1.textContent = '5V USB / Protected LiPo';
       const t2 = el('text', {
         x: pMid.x, y: pMid.y + 12, 'text-anchor': 'middle',
         fill: '#cbd5e1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8
-      }, gP);
+      }, gHit);
       t2.textContent = '(Hard case only; bypass 1N4007 for 3.7V)';
     } else {
       const holders = [
@@ -258,27 +263,38 @@
         fill: 'none', stroke: '#f59e0b', 'stroke-width': 2.8, 'stroke-dasharray': '5 3'
       }, gP);
 
-      holders.forEach(h => {
+      holders.forEach((h, hi) => {
         const pC = holePos(7.5, h.row);
+        const lblY = hi === 0 ? (pC.y + 42) : (pC.y - 42);
         el('circle', {
           cx: pC.x, cy: pC.y, r: rHolder,
-          fill: '#0f172a', 'fill-opacity': isBack ? 0.56 : 0.22,
+          fill: '#0f172a', 'fill-opacity': isBack ? 0.44 : 0.18,
           stroke: '#64748b', 'stroke-width': 2, 'stroke-dasharray': isXray ? '5 4' : ''
         }, gP);
         el('circle', {
           cx: pC.x, cy: pC.y, r: 108,
-          fill: 'url(#coinCellGrad)', 'fill-opacity': isBack ? 0.34 : 0.14,
+          fill: 'url(#coinCellGrad)', 'fill-opacity': isBack ? 0.26 : 0.12,
           stroke: '#cbd5e1', 'stroke-width': 1.4
         }, gP);
+        // Only rim & center label pill intercept clicks so all pads & solder joints stay inspectable
+        el('circle', {
+          cx: pC.x, cy: pC.y, r: rHolder,
+          fill: 'none', stroke: 'transparent', 'stroke-width': 10, 'pointer-events': 'stroke'
+        }, gHit);
+        el('rect', {
+          x: pC.x - 92, y: lblY - 16, width: 184, height: 32, rx: 7,
+          fill: '#020617', 'fill-opacity': isBack ? 0.68 : 0.34,
+          stroke: '#475569', 'stroke-opacity': 0.55, 'stroke-width': 0.8
+        }, gHit);
         const t1 = el('text', {
-          x: pC.x, y: pC.y - 4, 'text-anchor': 'middle',
-          fill: '#f8fafc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700
-        }, gP);
+          x: pC.x, y: lblY - 3, 'text-anchor': 'middle',
+          fill: '#f8fafc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2, 'font-weight': 700
+        }, gHit);
         t1.textContent = h.title;
         const t2 = el('text', {
-          x: pC.x, y: pC.y + 11, 'text-anchor': 'middle',
-          fill: '#cbd5e1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8
-        }, gP);
+          x: pC.x, y: lblY + 10, 'text-anchor': 'middle',
+          fill: '#cbd5e1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.8
+        }, gHit);
         t2.textContent = h.sub;
       });
 
@@ -294,7 +310,7 @@
       }, gP);
     }
 
-    Sim.bindInspectorEvents(gP, Sim.COMPONENTS.backBatteryPack);
+    Sim.bindInspectorEvents(gHit, Sim.COMPONENTS.backBatteryPack);
   }
 
   function renderBackComponents(gBackComps, isFront, isBack, isXray) {
@@ -442,23 +458,23 @@
       const cy = (pPos.y + pNeg.y) / 2;
       const gCap = el('g', { class: 'svg-interactive', opacity: alpha, filter: isBack ? 'url(#compShadow)' : '' }, gBackComps);
 
-      el('rect', { x: cx - 26, y: cy - 42, width: 52, height: 84, rx: 9, fill: '#0c4a6e', stroke: '#38bdf8', 'stroke-width': 1.5 }, gCap);
-      el('rect', { x: cx - 25.5, y: cy + 16, width: 51, height: 22, rx: 4, fill: '#cbd5e1', opacity: 0.85 }, gCap);
+      el('rect', { x: cx - 19, y: cy - 38, width: 38, height: 76, rx: 8, fill: '#0c4a6e', stroke: '#38bdf8', 'stroke-width': 1.4 }, gCap);
+      el('rect', { x: cx - 18.5, y: cy + 14, width: 37, height: 21, rx: 4, fill: '#cbd5e1', opacity: 0.88 }, gCap);
       const t1 = el('text', {
         x: cx, y: cy - 10, 'text-anchor': 'middle',
-        fill: '#e0f2fe', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 700
+        fill: '#e0f2fe', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.8, 'font-weight': 700
       }, gCap);
       t1.textContent = '470µF';
       const t2 = el('text', {
         x: cx, y: cy + 2, 'text-anchor': 'middle',
-        fill: '#7dd3fc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.2
+        fill: '#7dd3fc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.6
       }, gCap);
-      t2.textContent = '+ (14O)';
+      t2.textContent = '+ 14O';
       const t3 = el('text', {
-        x: cx, y: cy + 30, 'text-anchor': 'middle',
-        fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 800
+        x: cx, y: cy + 27, 'text-anchor': 'middle',
+        fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5, 'font-weight': 800
       }, gCap);
-      t3.textContent = '− (14P)';
+      t3.textContent = '− 14P';
       Sim.bindInspectorEvents(gCap, comp);
     }
 
@@ -660,7 +676,7 @@
       const flangeR = 28.5;
       const domeR   = 23.5;
 
-      const gLed = el('g', { class: 'svg-interactive' }, gComponents);
+      const gLed = el('g', { class: 'svg-interactive front-led-group' }, gComponents);
 
       Object.entries(led.pins).forEach(([pinName, [pc, pr]]) => {
         const pp = holePos(pc, pr);
@@ -710,7 +726,16 @@
       }, gLedGlows);
 
       Sim.ledDomNodes.push({ idx: led.idx, flange, dome, glowCore, halo, hotSpot, numLabel });
-      Sim.bindInspectorEvents(gLed, led);
+      Sim.bindInspectorEvents(gLed, led, true);
+      gLed.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof Sim.onBoardLedClick === 'function' && Sim.onBoardLedClick(led)) {
+          return;
+        }
+        Sim.state.pinnedItem = led;
+        Sim.updateInspectorPanel(led, true);
+        Sim.renderSelectionHighlights();
+      });
     });
   }
 

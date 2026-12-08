@@ -167,7 +167,7 @@
     Sim.renderBoard();
   }
 
-  function setLayerStates(map) {
+  function setLayerStates(map, skipRender = false) {
     const idMap = {
       vcc: 'layerVcc',
       gnd: 'layerGnd',
@@ -181,7 +181,7 @@
         if (cb) cb.checked = map[key];
       }
     });
-    Sim.renderBoard();
+    if (!skipRender) Sim.renderBoard();
   }
 
   // =========================================================================
@@ -208,7 +208,11 @@
         }
         syncBrightnessReadout();
         Sim.updateCodeSnippet();
-        Sim.renderBoard();
+        if (state.tutorialMode && typeof Sim.refreshTutorialStep === 'function') {
+          Sim.refreshTutorialStep();
+        } else {
+          Sim.renderBoard();
+        }
         showToast(state.density === 12 ? '12-LED Max Safe Layout (2× CR2032)' : '10-LED Beginner Eco Layout');
       });
     });
@@ -257,6 +261,21 @@
     document.getElementById('powerSourceSelect').addEventListener('change', (e) => {
       state.powerSource = e.target.value;
       document.getElementById('powerSourceSpecs').innerHTML = Sim.POWER_PROFILES[state.powerSource].specsHtml;
+      const capCb = document.getElementById('toggleSafeModeCap');
+      if (state.powerSource === 'usb_lipo') {
+        state.safeModeCap = false;
+        capCb.checked = false;
+        showToast('USB / LiPo mode — Safe Limiter unlocked to 100%');
+      } else {
+        state.safeModeCap = true;
+        capCb.checked = true;
+        const cap = Sim.currentSafeCap();
+        if (state.brightnessPct > cap) {
+          state.brightnessPct = cap;
+          document.getElementById('sliderBright').value = cap;
+        }
+      }
+      syncBrightnessReadout();
       Sim.updateCodeSnippet();
       Sim.renderBoard();
     });
@@ -274,6 +293,7 @@
       Sim.updateCodeSnippet();
     });
 
+    let lastCapToast = 0;
     document.getElementById('sliderBright').addEventListener('input', (e) => {
       let val = Number(e.target.value);
       if (state.safeModeCap) {
@@ -281,6 +301,11 @@
         if (val > cap) {
           val = cap;
           e.target.value = cap;
+          const now = Date.now();
+          if (now - lastCapToast > 2400) {
+            lastCapToast = now;
+            showToast(`Safe Cap active (${cap}%) — uncheck Safe Mode Limiter to test higher`);
+          }
         }
       }
       state.brightnessPct = val;
@@ -332,15 +357,24 @@
     });
 
     document.getElementById('btnCopyCode').addEventListener('click', () => {
-      const helper = document.getElementById('copyHelper');
-      helper.value = document.getElementById('codeSnippet').textContent;
-      helper.select();
-      helper.setSelectionRange(0, 99999);
-      try {
-        document.execCommand('copy');
-        showToast(`Copied ${state.density}-LED ATtiny85 sketch (${state.colorOrder})!`);
-      } catch (err) {
-        showToast('Select the sketch block to copy manually.');
+      const codeText = document.getElementById('codeSnippet').textContent;
+      const okMsg = `Copied ${state.density}-LED ATtiny85 sketch (${state.colorOrder})!`;
+      const fallbackCopy = () => {
+        const helper = document.getElementById('copyHelper');
+        helper.value = codeText;
+        helper.select();
+        helper.setSelectionRange(0, 99999);
+        try {
+          const ok = document.execCommand('copy');
+          showToast(ok ? okMsg : 'Select the sketch block to copy manually.');
+        } catch (err) {
+          showToast('Select the sketch block to copy manually.');
+        }
+      };
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(codeText).then(() => showToast(okMsg)).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
       }
     });
   }
