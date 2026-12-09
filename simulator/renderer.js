@@ -30,17 +30,14 @@
     const isFront = state.viewMode === 'front';
     const isBack  = state.viewMode === 'back';
     const isXray  = state.viewMode === 'xray';
+    const isWorld = state.viewMode === 'world';
     const leds = Sim.activeLeds();
 
-    [gKeychain, gSubstrate, gHoles, gTraces, gBackPower, gBackComps, gComponents, gClearance, gLedGlows, gHighlights, gTutorial].forEach(g => {
-      if (g) while (g.firstChild) g.removeChild(g.firstChild);
-    });
-    Sim.ledDomNodes = [];
-
-    document.getElementById('dataRangeLabel').textContent = `0 → ${leds.length - 1}`;
+    document.getElementById('dataRangeLabel').textContent = `Yellow 0 → ${leds.length - 1}`;
     const badge = document.getElementById('viewOrientationBadge');
-    if (isFront) badge.textContent = 'Front · Clean Face (01 → 14)';
-    else if (isBack) badge.textContent = 'Back · Mirrored Hardware (14 → 01)';
+    if (isFront) badge.textContent = 'Front · Keyring Top-Left (01→14, A→T)';
+    else if (isBack) badge.textContent = 'Back · Keyring Top-Right (14→01 · Print T→A)';
+    else if (isWorld) badge.textContent = 'World Mode · 3D Real-mm Inspector';
     else badge.textContent = 'X-Ray · Both Layers (01 → 14)';
 
     if (state.density === 12) {
@@ -53,26 +50,37 @@
       document.getElementById('clearanceGapNote').textContent = '≥+3.36 mm';
     }
 
-    // --- A. KEYCHAIN RING ---
+    if (typeof Sim.markWorldDirty === 'function') {
+      Sim.markWorldDirty();
+    }
+    if (isWorld) return;
+
+    [gKeychain, gSubstrate, gHoles, gTraces, gBackPower, gBackComps, gComponents, gClearance, gLedGlows, gHighlights, gTutorial].forEach(g => {
+      if (g) while (g.firstChild) g.removeChild(g.firstChild);
+    });
+    Sim.ledDomNodes = [];
+
+    // --- A. KEYCHAIN COIL & SPLIT RING (TOP-LEFT ON FRONT / TOP-RIGHT ON BACK!) ---
     const mLeftX  = BOARD.x + 22;
     const mRightX = BOARD.x + BOARD.w - 22;
     const mTopY   = BOARD.y + 22;
     const mBotY   = BOARD.y + BOARD.h - 22;
-    const ringX   = isBack ? mLeftX : mRightX;
+    const ringX   = isBack ? mRightX : mLeftX;
 
     el('circle', {
-      cx: ringX + (isBack ? 10 : -10), cy: 27, r: 22,
+      cx: ringX + (isBack ? -10 : 10), cy: 27, r: 22,
       fill: 'none', stroke: 'url(#silverMetal)', 'stroke-width': 4.6
     }, gKeychain);
     el('circle', {
-      cx: ringX + (isBack ? 10 : -10), cy: 27, r: 19.3,
+      cx: ringX + (isBack ? -10 : 10), cy: 27, r: 19.3,
       fill: 'none', stroke: '#475569', 'stroke-width': 0.9, 'stroke-opacity': 0.65
     }, gKeychain);
 
-    for (let i = 0; i < 6; i++) {
+    // Tight steel spring coil barrel matching real keychain hardware
+    for (let i = 0; i < 8; i++) {
       el('rect', {
-        x: ringX - 11, y: 55 + i * 7.5, width: 22, height: 6, rx: 3,
-        fill: 'url(#silverMetal)', stroke: '#334155', 'stroke-width': 0.9
+        x: ringX - 11, y: 53 + i * 5.6, width: 22, height: 4.8, rx: 2.4,
+        fill: 'url(#silverMetal)', stroke: '#334155', 'stroke-width': 0.85
       }, gKeychain);
     }
     el('path', {
@@ -99,10 +107,10 @@
       fill: 'none', stroke: '#34d399', 'stroke-opacity': 0.16, 'stroke-width': 1
     }, gSubstrate);
 
-    // --- C. CORNER HOLES, OVAL EDGE PADS, SILKSCREEN & 280 PADS ---
+    // --- C. EXACT PY-4cm*6cm 22402A-18 CORNER HOLES, SOLID OVAL PADS, SILKSCREEN & 280 HASL PADS ---
+    // 4 unplated circular corner mounting holes (matching real board photos)
     [[mLeftX, mTopY], [mRightX, mTopY], [mLeftX, mBotY], [mRightX, mBotY]].forEach(([cx, cy]) => {
-      el('circle', { cx, cy, r: 10.5, fill: 'url(#padRingGrad)' }, gHoles);
-      el('circle', { cx, cy, r: 6.2, fill: '#070a10', stroke: '#334155', 'stroke-width': 0.8 }, gHoles);
+      el('circle', { cx, cy, r: 7.4, fill: '#070a10', stroke: '#15803d', 'stroke-width': 1.1 }, gHoles);
     });
 
     for (let c = 1; c <= COLS; c++) {
@@ -110,56 +118,103 @@
       const pBot = holePos(c, ROWS);
       const x = pTop.x;
 
+      // 12 solid silver-tinned oval edge pads on top & bottom (Cols 02..13, no center drill)
       if (c >= 2 && c <= 13) {
         el('rect', {
-          x: x - 7.5, y: BOARD.y + 12, width: 15, height: 22, rx: 7.5,
-          fill: 'url(#padRingGrad)', stroke: '#785f2c', 'stroke-width': 0.65
+          x: x - 7.5, y: BOARD.y + 11, width: 15, height: 24, rx: 6.5,
+          fill: 'url(#solderGrad)', stroke: '#64748b', 'stroke-width': 0.65, opacity: 0.92
         }, gHoles);
-        el('ellipse', { cx: x, cy: BOARD.y + 23, rx: 3.1, ry: 6, fill: '#070a10' }, gHoles);
-
         el('rect', {
-          x: x - 7.5, y: BOARD.y + BOARD.h - 34, width: 15, height: 22, rx: 7.5,
-          fill: 'url(#padRingGrad)', stroke: '#785f2c', 'stroke-width': 0.65
+          x: x - 7.5, y: BOARD.y + BOARD.h - 35, width: 15, height: 24, rx: 6.5,
+          fill: 'url(#solderGrad)', stroke: '#64748b', 'stroke-width': 0.65, opacity: 0.92
         }, gHoles);
-        el('ellipse', { cx: x, cy: BOARD.y + BOARD.h - 23, rx: 3.1, ry: 6, fill: '#070a10' }, gHoles);
       }
 
       const tTop = el('text', {
         x, y: pTop.y - 16, 'text-anchor': 'middle',
-        fill: '#d1fae5', 'fill-opacity': 0.88,
-        'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 600
+        fill: '#d1fae5', 'fill-opacity': 0.92,
+        'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2, 'font-weight': 700
       }, gHoles);
       tTop.textContent = Sim.fmtCol(c);
 
       const tBot = el('text', {
         x, y: pBot.y + 23, 'text-anchor': 'middle',
-        fill: '#d1fae5', 'fill-opacity': 0.88,
-        'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 600
+        fill: '#d1fae5', 'fill-opacity': 0.92,
+        'font-family': 'JetBrains Mono, monospace', 'font-size': 9.2, 'font-weight': 700
       }, gHoles);
       tBot.textContent = Sim.fmtCol(c);
     }
 
-    for (let r = 1; r <= ROWS; r++) {
-      const py = holePos(1, r).y;
-      [BOARD.x + 21, BOARD.x + BOARD.w - 21].forEach(lx => {
-        const t = el('text', {
-          x: lx, y: py + 3.5, 'text-anchor': 'middle',
-          fill: '#d1fae5', 'fill-opacity': 0.88,
-          'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 600
+    if (isBack) {
+      // REAL BACK SILKSCREEN: Left edge prints T(top)->A(bottom); Right edge prints "PY-4cm*6cm 2.54MM 22402A-18 dx"
+      // Plus subtle cyan logical-row reference (A->T) just outside left border so you NEVER get lost!
+      for (let r = 1; r <= ROWS; r++) {
+        const py = holePos(1, r).y;
+        // Outside left margin: logical Front coordinate row (A->T)
+        const tRef = el('text', {
+          x: BOARD.x - 13, y: py + 3.5, 'text-anchor': 'middle',
+          fill: '#38bdf8', 'fill-opacity': 0.92,
+          'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700
         }, gHoles);
-        t.textContent = Sim.fmtRow(r);
-      });
+        tRef.textContent = Sim.fmtRow(r);
+        // Inside PCB left border: actual board printed silkscreen (T->A!)
+        const tPrint = el('text', {
+          x: BOARD.x + 21, y: py + 3.5, 'text-anchor': 'middle',
+          fill: '#fef08a', 'fill-opacity': 0.85,
+          'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700
+        }, gHoles);
+        tPrint.textContent = Sim.fmtBackRow(r);
+      }
+      // Small column headers explaining Front Ref vs Back Print
+      const hRef = el('text', {
+        x: BOARD.x - 13, y: holePos(1, 1).y - 16, 'text-anchor': 'middle',
+        fill: '#38bdf8', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7, 'font-weight': 700
+      }, gHoles);
+      hRef.textContent = 'REF';
+      const hPrt = el('text', {
+        x: BOARD.x + 21, y: holePos(1, 1).y - 16, 'text-anchor': 'middle',
+        fill: '#fef08a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.5, 'font-weight': 700
+      }, gHoles);
+      hPrt.textContent = 'PRT';
+
+      // Exact factory silkscreen text on Back right edge (matching photo 8.25.06 PM (1).jpeg)
+      const midY = BOARD.y + BOARD.h / 2;
+      const rx = BOARD.x + BOARD.w - 19;
+      const tBoardId = el('text', {
+        x: rx, y: midY, 'text-anchor': 'middle',
+        transform: `rotate(-90 ${rx} ${midY})`,
+        fill: '#d1fae5', 'fill-opacity': 0.65,
+        'font-family': 'JetBrains Mono, monospace', 'font-size': 10.5, 'font-weight': 600, 'letter-spacing': '1.2px'
+      }, gHoles);
+      tBoardId.textContent = 'PY-4cm*6cm  2.54MM  22402A-18  dx';
+    } else {
+      for (let r = 1; r <= ROWS; r++) {
+        const py = holePos(1, r).y;
+        [BOARD.x + 21, BOARD.x + BOARD.w - 21].forEach(lx => {
+          const t = el('text', {
+            x: lx, y: py + 3.5, 'text-anchor': 'middle',
+            fill: '#d1fae5', 'fill-opacity': 0.90,
+            'font-family': 'JetBrains Mono, monospace', 'font-size': 10, 'font-weight': 700
+          }, gHoles);
+          t.textContent = Sim.fmtRow(r);
+        });
+      }
     }
 
     for (let r = 1; r <= ROWS; r++) {
       for (let c = 1; c <= COLS; c++) {
         const { x, y } = holePos(c, r);
         const gPad = el('g', {}, gHoles);
-        el('circle', { cx: x, cy: y, r: 8.1, fill: 'url(#padRingGrad)' }, gPad);
+        el('circle', { cx: x, cy: y, r: 8.1, fill: 'url(#solderGrad)', stroke: '#64748b', 'stroke-width': 0.55 }, gPad);
         el('circle', { cx: x, cy: y, r: 4.1, fill: '#090d14' }, gPad);
         const hit = el('circle', { cx: x, cy: y, r: 12, fill: 'transparent' }, gPad);
         hit.addEventListener('mouseenter', () => {
-          document.getElementById('coordReadout').textContent = `Pad: Col ${Sim.fmtCol(c)} · Row ${Sim.fmtRow(r)}`;
+          const readout = document.getElementById('coordReadout');
+          if (isBack) {
+            readout.textContent = `Pad: ${Sim.fmtCoord(c, r)} (Back print: ${Sim.fmtBackCoord(c, r)})`;
+          } else {
+            readout.textContent = `Pad: Col ${Sim.fmtCol(c)} · Row ${Sim.fmtRow(r)} (${Sim.fmtCoord(c, r)})`;
+          }
         });
       }
     }
@@ -229,6 +284,9 @@
     }, gP);
     gapLbl.textContent = 'OPEN CENTER SOCKET BAY (11.5 mm)';
 
+    // In Step 19 (Kapton stage), show ONLY the Kapton zones without holders covering them prematurely!
+    if (getTutStep() < 20) return;
+
     if (Sim.state.powerSource === 'usb_lipo') {
       const pMid = holePos(7.5, 16.5);
       el('rect', {
@@ -251,21 +309,36 @@
       t2.textContent = '(Hard case only; bypass 1N4007 for 3.7V)';
     } else {
       const holders = [
-        { row: 3.8,  title: 'TOP CR2032 HOLDER #1 (3.0V)', sub: '23 mm Flat · Rows A–H' },
-        { row: 17.4, title: 'BOT CR2032 HOLDER #2 (3.0V)', sub: '23 mm Flat · Rows M–T' },
+        { row: 3.8,  tabSide: isBack ?  1 : -1, title: 'TOP CR2032 HOLDER #1 (3.0V)', sub: '23.5 mm · (+) Tab Right · Rows A–H' },
+        { row: 17.4, tabSide: isBack ? -1 :  1, title: 'BOT CR2032 HOLDER #2 (3.0V)', sub: '23.5 mm · (+) Tab Left · Rows M–T' },
       ];
       const pH1 = holePos(7.5, holders[0].row);
       const pH2 = holePos(7.5, holders[1].row);
       const rHolder = 126;
 
+      // Green series jumper on the RIGHT side in Back view: Top (+) -> Bottom (-)
+      const serSide = isBack ? 1 : -1;
       el('path', {
-        d: `M ${pH1.x + rHolder - 6} ${pH1.y + 20} C ${pH1.x + rHolder + 18} ${pH1.y + 130}, ${pH2.x + rHolder + 18} ${pH2.y - 130}, ${pH2.x + rHolder - 6} ${pH2.y - 20}`,
-        fill: 'none', stroke: '#f59e0b', 'stroke-width': 2.8, 'stroke-dasharray': '5 3'
+        d: `M ${pH1.x + serSide * (rHolder + 22)} ${pH1.y} C ${pH1.x + serSide * (rHolder + 42)} ${pH1.y + 120}, ${pH2.x + serSide * (rHolder + 42)} ${pH2.y - 120}, ${pH2.x + serSide * (rHolder + 4)} ${pH2.y}`,
+        fill: 'none', stroke: '#22c55e', 'stroke-width': 3.0, 'stroke-dasharray': '5 3'
       }, gP);
 
       holders.forEach((h, hi) => {
         const pC = holePos(7.5, h.row);
         const lblY = hi === 0 ? (pC.y + 42) : (pC.y - 42);
+        // Rectangular (+) terminal spring-clip housing matching real PCB-mount holder
+        const tabX = h.tabSide > 0 ? (pC.x + rHolder - 6) : (pC.x - rHolder - 28);
+        el('rect', {
+          x: tabX, y: pC.y - 28, width: 34, height: 56, rx: 5,
+          fill: '#0f172a', 'fill-opacity': isBack ? 0.62 : 0.24,
+          stroke: '#64748b', 'stroke-width': 1.6
+        }, gP);
+        const tabPlus = el('text', {
+          x: tabX + 17, y: pC.y + 4, 'text-anchor': 'middle',
+          fill: '#fca5a5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 800
+        }, gP);
+        tabPlus.textContent = '+';
+
         el('circle', {
           cx: pC.x, cy: pC.y, r: rHolder,
           fill: '#0f172a', 'fill-opacity': isBack ? 0.44 : 0.18,
@@ -282,8 +355,8 @@
           fill: 'none', stroke: 'transparent', 'stroke-width': 10, 'pointer-events': 'stroke'
         }, gHit);
         el('rect', {
-          x: pC.x - 92, y: lblY - 16, width: 184, height: 32, rx: 7,
-          fill: '#020617', 'fill-opacity': isBack ? 0.68 : 0.34,
+          x: pC.x - 102, y: lblY - 16, width: 204, height: 32, rx: 7,
+          fill: '#020617', 'fill-opacity': isBack ? 0.72 : 0.34,
           stroke: '#475569', 'stroke-opacity': 0.55, 'stroke-width': 0.8
         }, gHit);
         const t1 = el('text', {
@@ -293,38 +366,59 @@
         t1.textContent = h.title;
         const t2 = el('text', {
           x: pC.x, y: lblY + 10, 'text-anchor': 'middle',
-          fill: '#cbd5e1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.8
+          fill: '#cbd5e1', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5
         }, gHit);
         t2.textContent = h.sub;
       });
 
       const pBPos = holePos(7, 20);
       const pBNeg = holePos(10, 20);
+      const leftSide = isBack ? -1 : 1;
+      // White BATT+ lead from Bottom (+) tab -> 07T
       el('path', {
-        d: `M ${pH2.x - 45} ${pH2.y + 92} L ${pBPos.x} ${pBPos.y}`,
-        fill: 'none', stroke: '#ef4444', 'stroke-width': 3.0, 'stroke-linecap': 'round'
+        d: `M ${pH2.x + leftSide * (rHolder + 22)} ${pH2.y} C ${pH2.x + leftSide * (rHolder + 20)} ${pBPos.y + 4}, ${pBPos.x + leftSide * 40} ${pBPos.y}, ${pBPos.x} ${pBPos.y}`,
+        fill: 'none', stroke: '#f8fafc', 'stroke-width': 3.0, 'stroke-linecap': 'round'
+      }, gP);
+      // Black BATT- lead from Top (-) -> 10T
+      el('path', {
+        d: `M ${pH1.x + leftSide * (rHolder + 4)} ${pH1.y} C ${pH1.x + leftSide * (rHolder + 28)} ${pH1.y + 180}, ${pBNeg.x + leftSide * 30} ${pBNeg.y - 100}, ${pBNeg.x} ${pBNeg.y}`,
+        fill: 'none', stroke: '#94a3b8', 'stroke-width': 4.2, 'stroke-linecap': 'round', 'stroke-opacity': 0.5
       }, gP);
       el('path', {
-        d: `M ${pH1.x - 115} ${pH1.y + 52} C ${pH1.x - 135} ${pH1.y + 220}, ${pBNeg.x - 20} ${pBNeg.y - 100}, ${pBNeg.x} ${pBNeg.y}`,
-        fill: 'none', stroke: '#38bdf8', 'stroke-width': 2.8, 'stroke-linecap': 'round', 'stroke-dasharray': '6 3'
+        d: `M ${pH1.x + leftSide * (rHolder + 4)} ${pH1.y} C ${pH1.x + leftSide * (rHolder + 28)} ${pH1.y + 180}, ${pBNeg.x + leftSide * 30} ${pBNeg.y - 100}, ${pBNeg.x} ${pBNeg.y}`,
+        fill: 'none', stroke: '#0f172a', 'stroke-width': 2.6, 'stroke-linecap': 'round'
       }, gP);
     }
 
     Sim.bindInspectorEvents(gHit, Sim.COMPONENTS.backBatteryPack);
   }
 
+  function getTutStep() {
+    return Sim.state.tutorialMode ? (Sim.state.tutorialStepId || 1) : 99;
+  }
+
   function renderBackComponents(gBackComps, isFront, isBack, isXray) {
     const el = Sim.el;
     const holePos = Sim.holePos;
     const COMPONENTS = Sim.COMPONENTS;
+    const stepId = getTutStep();
 
     if (isFront) {
-      ['attiny85', 'cap100nf', 'resistor', 'diode', 'cap470uf', 'battPads'].forEach(key => {
+      const frontDotRules = [
+        ['attiny85', 3],
+        ['cap100nf', 4],
+        ['resistor', 5],
+        ['diode',    6],
+        ['cap470uf', 7],
+        ['battPads', 15],
+      ];
+      frontDotRules.forEach(([key, minStep]) => {
+        if (stepId < minStep) return;
         const comp = COMPONENTS[key];
         comp.pins.forEach(pin => {
           const p = holePos(pin.coord[0], pin.coord[1]);
           const gDot = el('g', { class: 'svg-interactive' }, gBackComps);
-          el('circle', { cx: p.x, cy: p.y, r: 4.8, fill: 'url(#solderGrad)', stroke: '#475569', 'stroke-width': 0.7, opacity: 0.92 }, gDot);
+          el('circle', { cx: p.x, cy: p.y, r: 4.8, fill: 'url(#solderGrad)', stroke: '#475569', 'stroke-width': 0.7, opacity: 0.94 }, gDot);
           Sim.bindInspectorEvents(gDot, comp);
         });
       });
@@ -333,9 +427,10 @@
 
     const alpha = isBack ? 0.96 : 0.44;
 
-    // 1. 8-Pin DIP Socket + ATtiny85-20PU
-    {
+    // 1. 8-Pin DIP Socket + ATtiny85-20PU (Socket from Step 3; ATtiny85 chip inserted at Step 18!)
+    if (stepId >= 3) {
       const comp = COMPONENTS.attiny85;
+      const chipInserted = stepId >= 18;
       const p6Top = holePos(6, 9);
       const p9Bot = holePos(9, 12);
       const p6Mid = holePos(6, 10.5);
@@ -358,7 +453,12 @@
       const bw = (xMax - xMin) + 22;
       const bh = (yMax - yMin) - 12;
       el('rect', { x: bx - 3, y: by - 3, width: bw + 6, height: bh + 6, rx: 4, fill: '#0f172a', stroke: '#64748b', 'stroke-width': 1.2 }, gIc);
-      el('rect', { x: bx, y: by, width: bw, height: bh, rx: 3.5, fill: 'url(#icBodyGrad)', stroke: '#334155', 'stroke-width': 1.1 }, gIc);
+      if (chipInserted) {
+        el('rect', { x: bx, y: by, width: bw, height: bh, rx: 3.5, fill: 'url(#icBodyGrad)', stroke: '#334155', 'stroke-width': 1.1 }, gIc);
+      } else {
+        // Empty DIP-8 socket open center bay (Steps 3–17)
+        el('rect', { x: bx + 14, y: by + 10, width: bw - 28, height: bh - 20, rx: 2, fill: '#064e3b', 'fill-opacity': 0.55, stroke: '#334155', 'stroke-width': 1, 'stroke-dasharray': '3 2' }, gIc);
+      }
 
       const notchOnRight = p6Mid.x > holePos(9, 10.5).x;
       const nx = notchOnRight ? (bx + bw) : bx;
@@ -367,26 +467,28 @@
         d: notchOnRight
           ? `M ${nx} ${ny - 9} A 9 9 0 0 0 ${nx} ${ny + 9}`
           : `M ${nx} ${ny - 9} A 9 9 0 0 1 ${nx} ${ny + 9}`,
-        fill: '#070a10', stroke: '#475569', 'stroke-width': 1
+        fill: '#070a10', stroke: '#94a3b8', 'stroke-width': 1.3
       }, gIc);
-      el('circle', { cx: notchOnRight ? (nx - 11) : (nx + 11), cy: by + 11, r: 2.6, fill: '#94a3b8' }, gIc);
+      if (chipInserted) {
+        el('circle', { cx: notchOnRight ? (nx - 11) : (nx + 11), cy: by + 11, r: 2.6, fill: '#94a3b8' }, gIc);
+      }
 
       const t1 = el('text', {
         x: bx + bw / 2, y: by + bh / 2 - 2, 'text-anchor': 'middle',
-        fill: '#e2e8f0', 'font-family': 'JetBrains Mono, monospace', 'font-size': 9.5, 'font-weight': 700
+        fill: chipInserted ? '#e2e8f0' : '#fbbf24', 'font-family': 'JetBrains Mono, monospace', 'font-size': chipInserted ? 9.5 : 8.2, 'font-weight': 700
       }, gIc);
-      t1.textContent = 'ATtiny85';
+      t1.textContent = chipInserted ? 'ATtiny85' : 'EMPTY SOCKET';
       const t2 = el('text', {
         x: bx + bw / 2, y: by + bh / 2 + 10, 'text-anchor': 'middle',
         fill: '#34d399', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.2, 'font-weight': 600
       }, gIc);
-      t2.textContent = 'DIP-8 SOCKET';
+      t2.textContent = chipInserted ? 'DIP-8 SOCKET' : 'NOTCH → RIGHT';
 
       Sim.bindInspectorEvents(gIc, comp);
     }
 
-    // 2. 0.1uF (104) Ceramic Cap
-    {
+    // 2. 0.1uF (104) Ceramic Cap (Step 4+)
+    if (stepId >= 4) {
       const comp = COMPONENTS.cap100nf;
       const pT = holePos(5, 10);
       const pB = holePos(5, 12);
@@ -405,8 +507,8 @@
       Sim.bindInspectorEvents(gC, comp);
     }
 
-    // 3. 330R Resistor
-    {
+    // 3. 330R Resistor (Step 5+ — Blue 5-band metal film matching actual bench stock)
+    if (stepId >= 5) {
       const comp = COMPONENTS.resistor;
       const pT = holePos(10, 9);
       const pB = holePos(10, 12);
@@ -415,21 +517,22 @@
       const gR = el('g', { class: 'svg-interactive', opacity: alpha, filter: isBack ? 'url(#compShadow)' : '' }, gBackComps);
 
       el('line', { x1: cx, y1: pT.y, x2: cx, y2: pB.y, stroke: '#cbd5e1', 'stroke-width': 2.8, 'stroke-linecap': 'round' }, gR);
-      el('rect', { x: cx - 7.5, y: cy - 22, width: 15, height: 44, rx: 5.5, fill: '#e6c28b', stroke: '#926c3a', 'stroke-width': 1 }, gR);
-      [[-13, '#f97316'], [-4, '#f97316'], [5, '#78350f'], [14, '#eab308']].forEach(([dy, col]) => {
-        el('rect', { x: cx - 7.1, y: cy + dy - 2, width: 14.2, height: 4, fill: col }, gR);
+      el('rect', { x: cx - 7.5, y: cy - 22, width: 15, height: 44, rx: 5.5, fill: '#38bdf8', stroke: '#0369a1', 'stroke-width': 1 }, gR);
+      // 5-band 330 Ohm 1%: Orange, Orange, Black, Black, Brown
+      [[-14, '#f97316'], [-7, '#f97316'], [0, '#0f172a'], [7, '#0f172a'], [14, '#78350f']].forEach(([dy, col]) => {
+        el('rect', { x: cx - 7.1, y: cy + dy - 1.7, width: 14.2, height: 3.4, fill: col }, gR);
       });
       const rl = el('text', {
         x: cx, y: cy + 3, 'text-anchor': 'middle',
         transform: `rotate(-90 ${cx} ${cy})`,
-        fill: '#1e293b', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.8, 'font-weight': 800
+        fill: '#f8fafc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.6, 'font-weight': 800
       }, gR);
       rl.textContent = '330Ω';
       Sim.bindInspectorEvents(gR, comp);
     }
 
-    // 4. 1N4007 Diode
-    {
+    // 4. 1N4007 Diode (Step 6+)
+    if (stepId >= 6) {
       const comp = COMPONENTS.diode;
       const pK = holePos(2, 14);
       const pA = holePos(2, 17);
@@ -449,37 +552,45 @@
       Sim.bindInspectorEvents(gD, comp);
     }
 
-    // 5. 470uF 10V Cap Bent Flat
-    {
+    // 5. 470uF 10V Cap Bent 90 deg Flat UPWARD along Col 14 (Rows O->K, clearing COLOR button 14R-14T!)
+    if (stepId >= 7) {
       const comp = COMPONENTS.cap470uf;
       const pPos = holePos(14, 15);
       const pNeg = holePos(14, 16);
       const cx = pPos.x;
-      const cy = (pPos.y + pNeg.y) / 2;
       const gCap = el('g', { class: 'svg-interactive', opacity: alpha, filter: isBack ? 'url(#compShadow)' : '' }, gBackComps);
 
-      el('rect', { x: cx - 19, y: cy - 38, width: 38, height: 76, rx: 8, fill: '#0c4a6e', stroke: '#38bdf8', 'stroke-width': 1.4 }, gCap);
-      el('rect', { x: cx - 18.5, y: cy + 14, width: 37, height: 21, rx: 4, fill: '#cbd5e1', opacity: 0.88 }, gCap);
+      // Visible leads exiting 14O (+) and 14P (-) entering bottom of cylinder bent UP toward Row K
+      el('line', { x1: cx - 5, y1: pPos.y, x2: cx - 5, y2: pPos.y - 12, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
+      el('line', { x1: cx + 5, y1: pNeg.y, x2: cx + 5, y2: pPos.y - 12, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
+      // Black 6x11mm electrolytic cylinder extending UPWARD from Row O toward Row K (yTop = pPos.y - 104)
+      const bodyBotY = pPos.y - 10;
+      const bodyH = 96;
+      const bodyTopY = bodyBotY - bodyH;
+      el('rect', { x: cx - 18, y: bodyTopY, width: 36, height: bodyH, rx: 7, fill: '#0f172a', stroke: '#64748b', 'stroke-width': 1.4 }, gCap);
+      // Pale grey (-) polarity stripe along side of black sleeve
+      el('rect', { x: cx + 6, y: bodyTopY + 4, width: 10, height: bodyH - 8, rx: 3, fill: '#cbd5e1', opacity: 0.88 }, gCap);
       const t1 = el('text', {
-        x: cx, y: cy - 10, 'text-anchor': 'middle',
-        fill: '#e0f2fe', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.8, 'font-weight': 700
+        x: cx - 4, y: bodyTopY + 34, 'text-anchor': 'middle',
+        transform: `rotate(-90 ${cx - 4} ${bodyTopY + 34})`,
+        fill: '#f8fafc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.2, 'font-weight': 700
       }, gCap);
-      t1.textContent = '470µF';
+      t1.textContent = '470µF 10V';
       const t2 = el('text', {
-        x: cx, y: cy + 2, 'text-anchor': 'middle',
-        fill: '#7dd3fc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.6
+        x: cx - 5, y: bodyBotY - 12, 'text-anchor': 'middle',
+        fill: '#fca5a5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.6, 'font-weight': 700
       }, gCap);
-      t2.textContent = '+ 14O';
+      t2.textContent = '↑ UP';
       const t3 = el('text', {
-        x: cx, y: cy + 27, 'text-anchor': 'middle',
-        fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5, 'font-weight': 800
+        x: cx + 11, y: bodyTopY + bodyH / 2, 'text-anchor': 'middle',
+        fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8, 'font-weight': 800
       }, gCap);
-      t3.textContent = '− 14P';
+      t3.textContent = '−';
       Sim.bindInspectorEvents(gCap, comp);
     }
 
-    // 6. BATT+ & BATT- Pads
-    {
+    // 6. BATT+ & BATT- Pads (Step 15+)
+    if (stepId >= 15) {
       const comp = COMPONENTS.battPads;
       const pP = holePos(7, 20);
       const pN = holePos(10, 20);
@@ -510,7 +621,7 @@
     const alpha = isBack ? 0.96 : (isXray ? 0.88 : 0.22);
     const width = isBack ? 4.2 : (isXray ? 3.5 : 2.0);
 
-    const drawGroup = (polylines, color, dash = null) => {
+    const drawGroup = (polylines, color, dash = null, outlineCol = '#020617') => {
       polylines.forEach(pts => {
         const d = pts.map(([c, r], idx) => {
           const p = holePos(c, r);
@@ -519,8 +630,8 @@
 
         if (isBack || isXray) {
           el('path', {
-            d, fill: 'none', stroke: '#020617', 'stroke-width': width + 2.2,
-            'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: alpha * 0.55
+            d, fill: 'none', stroke: outlineCol, 'stroke-width': width + 2.2,
+            'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: alpha * 0.72
           }, gTraces);
         }
         const attrs = {
@@ -528,15 +639,19 @@
           'stroke-linecap': 'round', 'stroke-linejoin': 'round', opacity: alpha
         };
         if (dash) attrs['stroke-dasharray'] = dash;
-        if (isBack || isXray) attrs.filter = 'url(#traceGlow)';
+        if (isBack || isXray && color !== '#111827') attrs.filter = 'url(#traceGlow)';
         el('path', attrs, gTraces);
       });
     };
 
-    if (state.layers.gnd)  drawGroup(sets.gnd,  '#38bdf8');
+    if (state.layers.gnd)  drawGroup(sets.gnd,  '#111827', null, '#94a3b8');
     if (state.layers.vcc)  drawGroup(sets.vcc,  '#ef4444');
-    if (state.layers.data) drawGroup(sets.data, '#f59e0b');
-    if (state.layers.ctrl) drawGroup(sets.ctrl, '#c084fc', '7 4');
+    if (state.layers.data) drawGroup(sets.data, '#facc15');
+    if (state.layers.ctrl && sets.ctrl.length >= 4) {
+      drawGroup([sets.ctrl[0], sets.ctrl[1]], '#f8fafc', '6 3', '#020617');
+      drawGroup([sets.ctrl[2]], '#c084fc', '7 4');
+      drawGroup([sets.ctrl[3]], '#38bdf8', '7 4');
+    }
 
     if (isBack) {
       const drawJoint = (c, r, parentItem) => {
@@ -616,8 +731,9 @@
     const state = Sim.state;
     const COMPONENTS = Sim.COMPONENTS;
     const compAlpha = isXray ? 0.62 : 1.0;
+    const stepId = getTutStep();
 
-    drawTactileButton(
+    if (stepId >= 9) drawTactileButton(
       gComponents, COMPONENTS.modeButton, [1, 18], [3, 20], 'MODE BTN', '#c084fc',
       () => {
         Sim.cyclePattern();
@@ -626,7 +742,7 @@
       compAlpha, isXray
     );
 
-    {
+    if (stepId >= 10) {
       const comp = COMPONENTS.powerSwitch;
       const p1 = holePos(6, 19);
       const p3 = holePos(8, 19);
@@ -659,7 +775,7 @@
       });
     }
 
-    drawTactileButton(
+    if (stepId >= 11) drawTactileButton(
       gComponents, COMPONENTS.colorButton, [12, 18], [14, 20], 'COLOR BTN', '#f472b6',
       () => {
         Sim.cycleColor();
@@ -668,6 +784,7 @@
       compAlpha, isXray
     );
 
+    if (stepId < 12) return;
     leds.forEach((led) => {
       const pTL = holePos(led.col, led.row);
       const pBR = holePos(led.col + 1, led.row + 1);

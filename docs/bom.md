@@ -9,7 +9,7 @@
 | `J1` | IC Socket | 8-pin DIP IC socket (4+4), 2.54 mm pitch | Rear `06I–09L` (notch toward `Col 06`) | 1 | 1 |
 | `R1` | Data Line Resistor | `330 Ohm`, 1/4 W (0.25 W), axial through-hole | Rear `10I–10L` | 1 | 1 |
 | `D_PWR` | Voltage-Drop Diode | `1N4007` general-purpose silicon diode, 1 A, DO-41 | Rear `02N` (K) / `02Q` (A) | 1 | 1 |
-| `C_BULK` | Bulk Electrolytic Cap | `470 uF`, 10 V, compact `6 x 11 mm` radial (bent 90 deg flat) | Rear `14O` (`+`) / `14P` (`-`) | 1 | 1 |
+| `C_BULK` | Bulk Electrolytic Cap | `470 uF`, 10 V, compact `6 x 11 mm` radial (bent 90 deg flat UPWARD) | Rear `14O` (`+`) / `14P` (`-`) | 1 | 1 |
 | `C_DEC` | Decoupling Ceramic Cap | `100 nF` (`0.1 uF`, marked `104`), 50 V, radial ceramic disc | Rear `05J` (GND) / `05L` (VCC) | 1 | 1 |
 | `SW_PWR` | Power Slide Switch | 3-pin ON-OFF SPDT, 2.54 mm pitch | Front `06S–08S` | 1 | 1 |
 | `SW_MODE` | Mode Tactile Switch | `6 x 6 x 5.5 mm`, 4-pin through-hole | Front `01R–03T` | 1 | 1 |
@@ -17,10 +17,13 @@
 | `BH1–BH2` | Battery Holders | Flat PCB-mount `CR2032` coin-cell holder | Rear `Rows A–H` and `Rows M–T` | 2 | 2 |
 | `BT1–BT2` | Coin Batteries | `Energizer ECR2032` 3 V primary lithium (235 mAh; backup: Panasonic `CR2032`) | Wired in series (`07T` `+`, `10T` `-`) | 2 | 2 |
 | `PCB1` | Perfboard Substrate | `4 x 6 cm` double-sided FR-4, `14 x 20` holes, 2.54 mm pitch | Full board | 1 | 1 |
-| `W_RED` | VCC Bus Wire | `30 AWG` insulated wrapping wire, Red | Rear inner VCC ring | ~0.5 m | ~0.45 m |
-| `W_BLU` | GND Bus Wire | `30 AWG` insulated wrapping wire, Blue | Rear outer GND ring | ~0.6 m | ~0.55 m |
-| `W_YLW` | Data Chain Wire | `30 AWG` insulated wrapping wire, Yellow | Rear `09L->10L->10I->08P->...` | ~0.4 m | ~0.35 m |
-| `W_GRN` | Control Signal Wire | `30 AWG` insulated wrapping wire, Green | Rear `07T->07S`, `08S->02Q`, `03R->07I`, `12R->08I` | ~0.3 m | ~0.3 m |
+| `W_RED` | Regulated VCC Wire (`5.3 V`) | `30 AWG` insulated wrapping wire, **Red** | Rear inner VCC ring (after `1N4007` cathode `02N`) | ~0.5 m | ~0.45 m |
+| `W_BLK` | Ground Bus Wire (`0 V GND`) | `30 AWG` insulated wrapping wire, **Black** | Rear outer GND ring + `Top Holder (-) -> 10T` | ~0.6 m | ~0.55 m |
+| `W_YLW` | Data Chain Wire | `30 AWG` insulated wrapping wire, **Yellow** | Rear `09L->10L->10I->08P->...` | ~0.4 m | ~0.35 m |
+| `W_WHT` | Pre-Diode `6 V` Power Wire | `30 AWG` insulated wrapping wire, **White** | `Bot Holder (+) -> 07T -> 07S` & `08S -> 02Q` | ~0.15 m | ~0.15 m |
+| `W_PUR` | `MODE` Button Signal Wire | `30 AWG` insulated wrapping wire, **Purple** | Rear `03R -> 07I` (`ATtiny85 PB3`) | ~0.08 m | ~0.08 m |
+| `W_BLU` | `COLOR` Button Signal Wire | `30 AWG` insulated wrapping wire, **Blue** | Rear `12R -> 08I` (`ATtiny85 PB4`) | ~0.08 m | ~0.08 m |
+| `W_GRN` | CR2032 Series Link Wire | `30 AWG` insulated wrapping wire, **Green** | Rear `Top Holder (+) -> Bot Holder (-)` | ~0.06 m | ~0.06 m |
 | `INS1` | Pocket Insulation | Kapton polyimide tape, 20 mm width | Rear `Rows A–H` and `Rows M–T` | ~0.2 m | ~0.2 m |
 | `MECH1` | Optional Back Armor | `4 x 6 cm x 2 mm` clear acrylic plate + `3x M2 x 16 mm` screws + `9x M2` nuts | 3 non-keyring corner holes | 1 set | 1 set |
 
@@ -57,7 +60,9 @@ Tracks total units purchased across orders against the units allocated to one 12
 | `MECHANIC AD-223` Flux Paste (`10 ml` syringe) | 10 | 0.5 | 9.5 | ml | 15.00 | Micro Ohm Electronics |
 | `Goot CP-2515` Desoldering Wick (`2.5 mm`) | 1.5 | 0.1 | 1.4 | m | 90.00 | Micro Ohm Electronics |
 
-*Note on `M2` acrylic backplate spacer workaround:* Rather than dedicated brass hex standoffs, each of the three non-keyring corners uses one `M2 x 16 mm` screw and three `M2` nuts: `Nut 1` locks behind the perfboard, `Nut 2` sets the ~10 mm rear gap, and `Nut 3` retains the optional `4 x 6 cm x 2 mm` clear acrylic plate.
+*Note on 4-color vs 7-color `30 AWG` wire spools:* Section 1 shows the optional 7-color zero-confusion scheme. If building from the 4 spools in Section 2 (`Red`, `Blue`, `Yellow`, `Green`), simply map: **Red** = `VCC 5.3 V` + `Pre-Diode 6 V`, **Blue** = `GND 0 V`, **Yellow** = `DATA`, **Green** = `MODE` + `COLOR` + `CR2032 Series Link`.
+
+*Note on `M2` acrylic backplate spacer workaround:* Each of the three non-keyring corners (**Top-Right, Bottom-Left, Bottom-Right on Front — leaving Top-Left open for the keyring**) uses one `M2` screw and `M2` nuts. Because closed-wall PCB-mount CR2032 holders are ~7.6 mm tall, dry-fit stack height before cutting/locking (`M2 x 16 mm` may require omitting Nut 1 or upgrading to `M2 x 20 mm`).
 
 ---
 

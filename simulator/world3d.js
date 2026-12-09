@@ -1,0 +1,2260 @@
+(function (Sim) {
+  'use strict';
+
+  // =========================================================================
+  // TRUE-TO-SCALE 3D WORLD MODE (EXACT 0.01 mm DATASHEET HARDWARE ENGINE)
+  // Dual backend: WebGL 1.0 (smooth-normal PBR/Blinn-Phong + Z-buffer)
+  //               + High-precision Canvas 2D 3D software fallback
+  // =========================================================================
+
+  // Verified Physical Datasheet Dimensions (all units in exact millimeters)
+  const SPECS = {
+    PITCH:           2.54,   // Standard 0.100 in perfboard grid
+    BOARD_W:        40.00,   // 4 x 6 cm double-sided FR-4 perfboard
+    BOARD_H:        60.00,
+    BOARD_T:         1.60,   // Standard 1.60 mm FR-4 thickness
+    PAD_OD:          1.70,   // Plated copper annular ring OD
+    PAD_ID:          1.00,   // Through-hole drill ID
+    MOUNT_X:        17.50,   // 4 corner M2 mounting hole centers
+    MOUNT_Y:        27.50,
+    MOUNT_OD:        3.40,
+    MOUNT_ID:        2.20,   // M2 clearance hole
+
+    // WS2812D-F5 5 mm Diffused RGB LED (Worldsemi datasheet)
+    LED_STANDOFF:    3.00,   // Uniform +3.00 mm cardboard spacer leg-splay gap
+    LED_FLANGE_D:    5.80,
+    LED_FLANGE_H:    1.00,
+    LED_BODY_D:      5.00,
+    LED_CYL_H:       5.20,   // 1.00 + 5.20 + 2.50 dome = 8.70 mm exact body height
+    LED_DOME_R:      2.50,
+    LED_LEAD_W:      0.50,   // 0.50 x 0.50 mm inline alloy leads @ 1.27 mm pitch
+    LED_INLINE_P:    1.27,
+
+    // Tactile Push Button 6 x 6 x 5.5 mm (SW_MODE, SW_COLOR)
+    BTN_W:           6.00,
+    BTN_BASE_H:      3.00,
+    BTN_CAP_H:       0.45,
+    BTN_TOTAL_H:     5.50,   // Plunger top at +5.50 mm above PCB
+    BTN_PLUNGER_D:   3.50,
+
+    // SPDT Slide Switch SS12D00G3 (SW_PWR)
+    SW_W:            8.60,
+    SW_D:            4.30,
+    SW_H:            3.80,
+    SW_KNOB_W:       2.00,
+    SW_KNOB_D:       1.50,
+    SW_KNOB_H:       3.00,   // G3 = 3.00 mm actuator handle
+    SW_TRAVEL:       1.50,
+
+    // 8-Pin DIP IC Socket (0.300 in / 7.62 mm row spacing) + ATtiny85-20PU
+    SOCK_L:         10.16,
+    SOCK_W:         10.16,
+    SOCK_H:          4.50,
+    MCU_L:           9.27,   // Microchip PDIP-8 spec (9.02–9.53 mm)
+    MCU_W:           6.35,   // Microchip PDIP-8 spec (6.10–6.60 mm)
+    MCU_H:           3.30,
+
+    // Passives (Back-mounted)
+    RES_D_END:       2.30,   // 1/4 W axial resistor
+    RES_D_MID:       2.08,
+    RES_L:           6.30,
+    RES_LEAD_D:      0.55,
+    DIODE_D:         2.60,   // 1N4007 DO-41 package
+    DIODE_L:         4.80,
+    DIODE_LEAD_D:    0.80,
+    CAP470_D:        6.00,   // 470 uF 10 V 6 x 11 mm radial bent 90 deg flat
+    CAP470_L:       11.00,
+    CAP470_LEAD_D:   0.50,
+    CAP104_D:        4.80,   // 100 nF (104) 50 V ceramic disc
+    CAP104_T:        2.50,
+
+    // 30 AWG Kynar PVDF Insulated Wire (Real physical specs)
+    WIRE_OD:         0.50,   // 0.255 mm tinned copper core + PVDF jacket = 0.50 mm OD
+    WIRE_CORE_D:     0.255,  // Bare stripped 30 AWG conductor diameter
+    WIRE_STRIP_LEN:  0.85,   // Exposed bare tinned end before insulation jacket
+    WIRE_BEND_R:     0.90,   // Natural hand-bent corner fillet radius
+    BATT_WIRE_OD:    0.66,   // Slightly heavier 26–28 AWG battery pack leads
+
+    // Split Kapton Tape (20 mm width) + Twin 23.5 mm PCB-Mount CR2032 Holders + ECR2032 Cells
+    KAPTON_W:       36.00,
+    KAPTON_H:       20.00,
+    KAPTON_T:        0.14,   // 2 overlapping layers (~0.07 mm each)
+    HOLDER_D:       23.50,
+    HOLDER_H:        7.60,   // Real vertical-wall PCB-mount CR2032 holder height
+    CELL_D:         20.00,   // IEC CR2032 exact: 20.00 x 3.20 mm
+    CELL_H:          3.20,
+
+    // Optional Back Armor (MECH1): 40 x 60 x 2 mm clear acrylic + 3x M2x16 + 9x M2 nuts
+    ACRYLIC_T:       2.00,
+    ACRYLIC_GAP:    10.40,   // Rear gap behind back PCB face (-0.80 to -11.20 mm)
+    M2_SHAFT_D:      2.00,
+    M2_LEN:         16.00,
+    M2_HEAD_D:       3.80,
+    M2_HEAD_H:       1.60,
+    M2_NUT_AF:       4.00,   // ISO 4032 M2 hex nut: 4.00 mm across flats x 1.60 mm thick
+    M2_NUT_H:        1.60,
+  };
+
+  const HALF_T = SPECS.BOARD_T / 2; // 0.80 mm
+  const mmX = (col) => (col - 7.5) * SPECS.PITCH;
+  const mmY = (row) => (10.5 - row) * SPECS.PITCH;
+
+  // -------------------------------------------------------------------------
+  // WORLD STATE & CAMERA PRESETS
+  // -------------------------------------------------------------------------
+  const worldState = {
+    active: false,
+    initialized: false,
+    backend: 'canvas2d',
+    yaw: 0.44,
+    pitch: 0.26,
+    dist: 124,
+    targetX: 0,
+    targetY: 2.5,
+    targetZ: 0,
+    goalYaw: 0.44,
+    goalPitch: 0.26,
+    goalDist: 124,
+    goalTx: 0,
+    goalTy: 2.5,
+    goalTz: 0,
+    explode: 0,
+    showHolders: true,
+    showArmor: false,
+    ghostPcb: false,
+    autoSpin: false,
+    dragging: false,
+    dragMode: 'orbit',
+    dragMoved: false,
+    lastX: 0,
+    lastY: 0,
+    hoveredHit: null,
+    hoveredWire: null,
+    pinnedWire: null,
+    sceneDirty: true,
+    activePreset: 'iso',
+  };
+
+  const CAM_PRESETS = {
+    iso:    { yaw: 0.44,  pitch: 0.26, dist: 124, tx: 0,    ty: 2.5,   tz: 0 },
+    front:  { yaw: 0.0,   pitch: 0.03, dist: 122, tx: 0,    ty: 2.5,   tz: 0 },
+    back:   { yaw: Math.PI, pitch: 0.04, dist: 122, tx: 0,  ty: 2.5,   tz: 0 },
+    side:   { yaw: Math.PI * 0.48, pitch: 0.06, dist: 94, tx: 0, ty: -1.5, tz: 1.0 },
+    ledleg: { yaw: 1.08,  pitch: 0.14, dist: 26,  tx: 0,    ty: -15.2, tz: 4.0 },
+    socket: { yaw: Math.PI - 0.28, pitch: 0.18, dist: 38, tx: 0, ty: -1.3, tz: -3.2 },
+    wires:  { yaw: Math.PI + 0.24, pitch: 0.22, dist: 40, tx: -1.5, ty: -11.0, tz: -1.5 },
+  };
+
+  // Triangle format: per-vertex pos & smooth normals + RGBA + emissive + metalness + ledIdx
+  let opaqueTris = [];
+  let transTris = [];
+  let ledAnchors = [];
+  let hitTargets = [];
+  let wireTargets = [];
+
+  // WebGL resources
+  let gl = null;
+  let glProg = null;
+  let glBufOpaque = null;
+  let glBufTrans = null;
+  let glBufLed = null;
+  let glCountOpaque = 0;
+  let glCountTrans = 0;
+  let glDynamicLeds = [];
+  let glLedData = null;
+
+  // Canvas 2D contexts
+  let mainCanvas = null;
+  let ctx2d = null;
+  let hudCanvas = null;
+  let hudCtx = null;
+
+  // Cached camera matrices
+  let viewMat = new Float32Array(16);
+  let projMat = new Float32Array(16);
+  let mvpMat = new Float32Array(16);
+  let camPos = [0, 0, 124];
+  let vpW = 640;
+  let vpH = 580;
+
+  // -------------------------------------------------------------------------
+  // MATRIX & VECTOR MATH
+  // -------------------------------------------------------------------------
+  function cross3(ax, ay, az, bx, by, bz) {
+    return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+  }
+
+  function norm3(x, y, z) {
+    const l = Math.hypot(x, y, z) || 1;
+    return [x / l, y / l, z / l];
+  }
+
+  function makePerspective(out, fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad / 2);
+    const nf = 1 / (near - far);
+    out.fill(0);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) * nf;
+    out[11] = -1;
+    out[14] = (2 * far * near) * nf;
+  }
+
+  function makeLookAt(out, ex, ey, ez, tx, ty, tz, ux, uy, uz) {
+    let [zx, zy, zz] = norm3(ex - tx, ey - ty, ez - tz);
+    let [xx, xy, xz] = cross3(ux, uy, uz, zx, zy, zz);
+    [xx, xy, xz] = norm3(xx, xy, xz);
+    const [yx, yy, yz] = cross3(zx, zy, zz, xx, xy, xz);
+    out[0] = xx; out[4] = xy; out[8]  = xz; out[12] = -(xx * ex + xy * ey + xz * ez);
+    out[1] = yx; out[5] = yy; out[9]  = yz; out[13] = -(yx * ex + yy * ey + yz * ez);
+    out[2] = zx; out[6] = zy; out[10] = zz; out[14] = -(zx * ex + zy * ey + zz * ez);
+    out[3] = 0;  out[7] = 0;  out[11] = 0;  out[15] = 1;
+  }
+
+  function mulMat4(out, a, b) {
+    for (let c = 0; c < 4; c++) {
+      const c4 = c * 4;
+      const b0 = b[c4], b1 = b[c4 + 1], b2 = b[c4 + 2], b3 = b[c4 + 3];
+      out[c4]     = a[0] * b0 + a[4] * b1 + a[8]  * b2 + a[12] * b3;
+      out[c4 + 1] = a[1] * b0 + a[5] * b1 + a[9]  * b2 + a[13] * b3;
+      out[c4 + 2] = a[2] * b0 + a[6] * b1 + a[10] * b2 + a[14] * b3;
+      out[c4 + 3] = a[3] * b0 + a[7] * b1 + a[11] * b2 + a[15] * b3;
+    }
+  }
+
+  function updateCameraMatrices() {
+    const cp = Math.cos(worldState.pitch);
+    const sp = Math.sin(worldState.pitch);
+    const cy = Math.cos(worldState.yaw);
+    const sy = Math.sin(worldState.yaw);
+    const ex = worldState.targetX + worldState.dist * cp * sy;
+    const ey = worldState.targetY + worldState.dist * sp;
+    const ez = worldState.targetZ + worldState.dist * cp * cy;
+    camPos = [ex, ey, ez];
+    makeLookAt(viewMat, ex, ey, ez, worldState.targetX, worldState.targetY, worldState.targetZ, 0, 1, 0);
+    makePerspective(projMat, (36 * Math.PI) / 180, Math.max(0.4, vpW / Math.max(1, vpH)), 0.8, 500);
+    mulMat4(mvpMat, projMat, viewMat);
+  }
+
+  function projectPoint(x, y, z) {
+    const cx = mvpMat[0] * x + mvpMat[4] * y + mvpMat[8]  * z + mvpMat[12];
+    const cy = mvpMat[1] * x + mvpMat[5] * y + mvpMat[9]  * z + mvpMat[13];
+    const cz = mvpMat[2] * x + mvpMat[6] * y + mvpMat[10] * z + mvpMat[14];
+    const cw = mvpMat[3] * x + mvpMat[7] * y + mvpMat[11] * z + mvpMat[15];
+    if (cw <= 0.1) return { sx: -9999, sy: -9999, ndcZ: 2, depth: -1, scale: 0, visible: false };
+    const invW = 1 / cw;
+    const ndcX = cx * invW;
+    const ndcY = cy * invW;
+    const ndcZ = cz * invW;
+    return {
+      sx: (ndcX * 0.5 + 0.5) * vpW,
+      sy: (0.5 - ndcY * 0.5) * vpH,
+      ndcZ,
+      depth: cw,
+      scale: (projMat[5] * vpH * 0.5) * invW,
+      visible: ndcZ >= -1 && ndcZ <= 1,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // HIGH-PRECISION 3D MESH PRIMITIVES (SMOOTH NORMALS + PBR MATERIALS)
+  // -------------------------------------------------------------------------
+  function targetList(opts) {
+    return (opts && opts.alpha !== undefined && opts.alpha < 0.99) ? transTris : opaqueTris;
+  }
+
+  function pushTriSmooth(list, a, b, c, na, nb, nc, col, opts = {}) {
+    const fn = norm3(na[0] + nb[0] + nc[0], na[1] + nb[1] + nc[1], na[2] + nb[2] + nc[2]);
+    list.push({
+      ax: a[0], ay: a[1], az: a[2],
+      bx: b[0], by: b[1], bz: b[2],
+      cx: c[0], cy: c[1], cz: c[2],
+      nax: na[0], nay: na[1], naz: na[2],
+      nbx: nb[0], nby: nb[1], nbz: nb[2],
+      ncx: nc[0], ncy: nc[1], ncz: nc[2],
+      nx: fn[0], ny: fn[1], nz: fn[2],
+      r: col[0], g: col[1], b: col[2],
+      a: opts.alpha !== undefined ? opts.alpha : 1.0,
+      em: opts.emissive || 0,
+      metal: opts.metal || 0,
+      ledIdx: opts.ledIdx !== undefined ? opts.ledIdx : -1,
+    });
+  }
+
+  function pushTri(list, ax, ay, az, bx, by, bz, cx, cy, cz, col, opts = {}) {
+    const ux = bx - ax, uy = by - ay, uz = bz - az;
+    const vx = cx - ax, vy = cy - ay, vz = cz - az;
+    const n = norm3(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    pushTriSmooth(list, [ax, ay, az], [bx, by, bz], [cx, cy, cz], n, n, n, col, opts);
+  }
+
+  function addQuad(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, col, opts = {}) {
+    const list = targetList(opts);
+    pushTri(list, ax, ay, az, bx, by, bz, cx, cy, cz, col, opts);
+    pushTri(list, ax, ay, az, cx, cy, cz, dx, dy, dz, col, opts);
+  }
+
+  function addBox(cx, cy, cz, sx, sy, sz, col, opts = {}) {
+    const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+    const x0 = cx - hx, x1 = cx + hx;
+    const y0 = cy - hy, y1 = cy + hy;
+    const z0 = cz - hz, z1 = cz + hz;
+    addQuad(x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, col, opts);
+    addQuad(x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, col, opts);
+    addQuad(x0, y1, z1, x1, y1, z1, x1, y1, z0, x0, y1, z0, col, opts);
+    addQuad(x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, col, opts);
+    addQuad(x1, y0, z1, x1, y0, z0, x1, y1, z0, x1, y1, z1, col, opts);
+    addQuad(x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0, col, opts);
+  }
+
+  // Chamfered box (for molded IC epoxy bodies like ATtiny85-20PU)
+  function addBevelBox(cx, cy, cz, sx, sy, sz, bevel, col, opts = {}) {
+    const b = Math.min(bevel, sx * 0.2, sy * 0.2, sz * 0.35);
+    const ix = sx - 2 * b, iy = sy - 2 * b;
+    const hz = sz / 2, hzm = hz - b;
+    // Center straight band
+    addBox(cx, cy, cz, sx, sy, sz - 2 * b, col, opts);
+    // Top (+Z) and Bottom (-Z) beveled frustum caps
+    const addCap = (zInner, zOuter, flip) => {
+      const ox0 = cx - sx / 2, ox1 = cx + sx / 2, oy0 = cy - sy / 2, oy1 = cy + sy / 2;
+      const ix0 = cx - ix / 2, ix1 = cx + ix / 2, iy0 = cy - iy / 2, iy1 = cy + iy / 2;
+      if (!flip) {
+        addQuad(ix0, iy0, zOuter, ix1, iy0, zOuter, ix1, iy1, zOuter, ix0, iy1, zOuter, col, opts);
+        addQuad(ox0, oy0, zInner, ox1, oy0, zInner, ix1, iy0, zOuter, ix0, iy0, zOuter, col, opts);
+        addQuad(ox1, oy0, zInner, ox1, oy1, zInner, ix1, iy1, zOuter, ix1, iy0, zOuter, col, opts);
+        addQuad(ox1, oy1, zInner, ox0, oy1, zInner, ix0, iy1, zOuter, ix1, iy1, zOuter, col, opts);
+        addQuad(ox0, oy1, zInner, ox0, oy0, zInner, ix0, iy0, zOuter, ix0, iy1, zOuter, col, opts);
+      } else {
+        addQuad(ix1, iy0, zOuter, ix0, iy0, zOuter, ix0, iy1, zOuter, ix1, iy1, zOuter, col, opts);
+        addQuad(ox1, oy0, zInner, ox0, oy0, zInner, ix0, iy0, zOuter, ix1, iy0, zOuter, col, opts);
+        addQuad(ox1, oy1, zInner, ox1, oy0, zInner, ix1, iy0, zOuter, ix1, iy1, zOuter, col, opts);
+        addQuad(ox0, oy1, zInner, ox1, oy1, zInner, ix1, iy1, zOuter, ix0, iy1, zOuter, col, opts);
+        addQuad(ox0, oy0, zInner, ox0, oy1, zInner, ix0, iy1, zOuter, ix0, iy0, zOuter, col, opts);
+      }
+    };
+    addCap(cz + hzm, cz + hz, false);
+    addCap(cz - hzm, cz - hz, true);
+  }
+
+  function addCylinder(x0, y0, z0, x1, y1, z1, r0, r1, segs, col, opts = {}) {
+    const dx = x1 - x0, dy = y1 - y0, dz = z1 - z0;
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-4) return;
+    const [ax, ay, az] = [dx / len, dy / len, dz / len];
+    const up = Math.abs(az) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    let [ux, uy, uz] = cross3(up[0], up[1], up[2], ax, ay, az);
+    [ux, uy, uz] = norm3(ux, uy, uz);
+    const [vx, vy, vz] = cross3(ax, ay, az, ux, uy, uz);
+
+    const list = targetList(opts);
+    const cap0 = opts.cap0 !== false;
+    const cap1 = opts.cap1 !== false;
+    const flatX = opts.flatChord !== undefined ? opts.flatChord : null;
+    const ring0 = [], ring1 = [], rNorms = [];
+    const slope = (r0 - r1) / len;
+    for (let i = 0; i < segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      let rx0 = ca * r0, ry0 = sa * r0;
+      let rx1 = ca * r1, ry1 = sa * r1;
+      // Optional shaved flat rim notch (for real 5mm LED flanges!)
+      if (flatX !== null) {
+        if (rx0 > flatX) rx0 = flatX;
+        if (rx1 > flatX) rx1 = flatX;
+      }
+      ring0.push([x0 + ux * rx0 + vx * ry0, y0 + uy * rx0 + vy * ry0, z0 + uz * rx0 + vz * ry0]);
+      ring1.push([x1 + ux * rx1 + vx * ry1, y1 + uy * rx1 + vy * ry1, z1 + uz * rx1 + vz * ry1]);
+      rNorms.push(norm3(ux * ca + vx * sa + ax * slope, uy * ca + vy * sa + ay * slope, uz * ca + vz * sa + az * slope));
+    }
+    const nCap0 = [-ax, -ay, -az];
+    const nCap1 = [ax, ay, az];
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % segs;
+      const a = ring0[i], b = ring0[j], c = ring1[j], d = ring1[i];
+      const ni = rNorms[i], nj = rNorms[j];
+      pushTriSmooth(list, a, b, c, ni, nj, nj, col, opts);
+      pushTriSmooth(list, a, c, d, ni, nj, ni, col, opts);
+      if (cap0 && r0 > 0.01) {
+        pushTriSmooth(list, [x0, y0, z0], b, a, nCap0, nCap0, nCap0, col, opts);
+      }
+      if (cap1 && r1 > 0.01) {
+        pushTriSmooth(list, [x1, y1, z1], d, c, nCap1, nCap1, nCap1, col, opts);
+      }
+    }
+  }
+
+  function addHexNutZ(cx, cy, z0, z1, acrossFlats, holeR, col, opts = {}) {
+    // True 6-sided ISO M2 hex nut (radius to vertex = AF / sqrt(3))
+    const outerR = acrossFlats / Math.sqrt(3);
+    addCylinder(cx, cy, z0, cx, cy, z1, outerR, outerR, 6, col, opts);
+    if (holeR > 0) {
+      addDiscZ(cx, cy, z0 - 0.02, holeR, -1, 10, [0.06, 0.08, 0.12]);
+      addDiscZ(cx, cy, z1 + 0.02, holeR,  1, 10, [0.06, 0.08, 0.12]);
+    }
+  }
+
+  function addDome(cx, cy, cz, r, stacks, slices, col, opts = {}) {
+    const list = targetList(opts);
+    for (let st = 0; st < stacks; st++) {
+      const phi0 = (st / stacks) * (Math.PI / 2);
+      const phi1 = ((st + 1) / stacks) * (Math.PI / 2);
+      const sp0 = Math.sin(phi0), cp0 = Math.cos(phi0);
+      const sp1 = Math.sin(phi1), cp1 = Math.cos(phi1);
+      for (let sl = 0; sl < slices; sl++) {
+        const t0 = (sl / slices) * Math.PI * 2;
+        const t1 = ((sl + 1) / slices) * Math.PI * 2;
+        const ct0 = Math.cos(t0), st0 = Math.sin(t0);
+        const ct1 = Math.cos(t1), st1 = Math.sin(t1);
+        const na = [ct0 * cp0, st0 * cp0, sp0];
+        const nb = [ct1 * cp0, st1 * cp0, sp0];
+        const nc = [ct1 * cp1, st1 * cp1, sp1];
+        const nd = [ct0 * cp1, st0 * cp1, sp1];
+        const a = [cx + na[0] * r, cy + na[1] * r, cz + na[2] * r];
+        const b = [cx + nb[0] * r, cy + nb[1] * r, cz + nb[2] * r];
+        const c = [cx + nc[0] * r, cy + nc[1] * r, cz + nc[2] * r];
+        const d = [cx + nd[0] * r, cy + nd[1] * r, cz + nd[2] * r];
+        pushTriSmooth(list, a, b, c, na, nb, nc, col, opts);
+        if (st < stacks - 1) {
+          pushTriSmooth(list, a, c, d, na, nc, nd, col, opts);
+        }
+      }
+    }
+  }
+
+  function addSphere(cx, cy, cz, rx, ry, rz, stacks, slices, col, opts = {}) {
+    const list = targetList(opts);
+    for (let st = 0; st < stacks; st++) {
+      const phi0 = -Math.PI / 2 + (st / stacks) * Math.PI;
+      const phi1 = -Math.PI / 2 + ((st + 1) / stacks) * Math.PI;
+      const sp0 = Math.sin(phi0), cp0 = Math.cos(phi0);
+      const sp1 = Math.sin(phi1), cp1 = Math.cos(phi1);
+      for (let sl = 0; sl < slices; sl++) {
+        const t0 = (sl / slices) * Math.PI * 2;
+        const t1 = ((sl + 1) / slices) * Math.PI * 2;
+        const ct0 = Math.cos(t0), st0 = Math.sin(t0);
+        const ct1 = Math.cos(t1), st1 = Math.sin(t1);
+        const na = norm3(ct0 * cp0 / rx, st0 * cp0 / ry, sp0 / rz);
+        const nb = norm3(ct1 * cp0 / rx, st1 * cp0 / ry, sp0 / rz);
+        const nc = norm3(ct1 * cp1 / rx, st1 * cp1 / ry, sp1 / rz);
+        const nd = norm3(ct0 * cp1 / rx, st0 * cp1 / ry, sp1 / rz);
+        const a = [cx + ct0 * cp0 * rx, cy + st0 * cp0 * ry, cz + sp0 * rz];
+        const b = [cx + ct1 * cp0 * rx, cy + st1 * cp0 * ry, cz + sp0 * rz];
+        const c = [cx + ct1 * cp1 * rx, cy + st1 * cp1 * ry, cz + sp1 * rz];
+        const d = [cx + ct0 * cp1 * rx, cy + st0 * cp1 * ry, cz + sp1 * rz];
+        if (st > 0) pushTriSmooth(list, a, b, c, na, nb, nc, col, opts);
+        if (st < stacks - 1) pushTriSmooth(list, a, c, d, na, nc, nd, col, opts);
+      }
+    }
+  }
+
+  function addTorus(cx, cy, cz, majorR, minorR, majorSegs, minorSegs, axis, col, opts = {}) {
+    const list = targetList(opts);
+    const pts = [], norms = [];
+    for (let i = 0; i < majorSegs; i++) {
+      const u = (i / majorSegs) * Math.PI * 2;
+      const cu = Math.cos(u), su = Math.sin(u);
+      const ring = [], nr = [];
+      for (let j = 0; j < minorSegs; j++) {
+        const v = (j / minorSegs) * Math.PI * 2;
+        const cv = Math.cos(v), sv = Math.sin(v);
+        const rr = majorR + minorR * cv;
+        let px = rr * cu, py = rr * su, pz = minorR * sv;
+        let nx = cv * cu, ny = cv * su, nz = sv;
+        if (axis === 'yz') {
+          [px, py, pz] = [pz, px, py];
+          [nx, ny, nz] = [nz, nx, ny];
+        } else if (axis === 'xz') {
+          [px, py, pz] = [px, pz, py];
+          [nx, ny, nz] = [nx, nz, ny];
+        }
+        ring.push([cx + px, cy + py, cz + pz]);
+        nr.push([nx, ny, nz]);
+      }
+      pts.push(ring);
+      norms.push(nr);
+    }
+    for (let i = 0; i < majorSegs; i++) {
+      const i2 = (i + 1) % majorSegs;
+      for (let j = 0; j < minorSegs; j++) {
+        const j2 = (j + 1) % minorSegs;
+        pushTriSmooth(list, pts[i][j], pts[i2][j], pts[i2][j2], norms[i][j], norms[i2][j], norms[i2][j2], col, opts);
+        pushTriSmooth(list, pts[i][j], pts[i2][j2], pts[i][j2], norms[i][j], norms[i2][j2], norms[i][j2], col, opts);
+      }
+    }
+  }
+
+  function addDiscZ(cx, cy, cz, r, normalSign, segs, col, opts = {}) {
+    const list = targetList(opts);
+    const n = [0, 0, normalSign >= 0 ? 1 : -1];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const p0 = [cx + Math.cos(a0) * r, cy + Math.sin(a0) * r, cz];
+      const p1 = [cx + Math.cos(a1) * r, cy + Math.sin(a1) * r, cz];
+      if (normalSign >= 0) pushTriSmooth(list, [cx, cy, cz], p0, p1, n, n, n, col, opts);
+      else pushTriSmooth(list, [cx, cy, cz], p1, p0, n, n, n, col, opts);
+    }
+  }
+
+  function addOvalPadZ(cx, cy, cz, rx, ry, normalSign, segs, col, opts = {}) {
+    const list = targetList(opts);
+    const n = [0, 0, normalSign >= 0 ? 1 : -1];
+    for (let i = 0; i < segs; i++) {
+      const a0 = (i / segs) * Math.PI * 2;
+      const a1 = ((i + 1) / segs) * Math.PI * 2;
+      const p0 = [cx + Math.cos(a0) * rx, cy + Math.sin(a0) * ry, cz];
+      const p1 = [cx + Math.cos(a1) * rx, cy + Math.sin(a1) * ry, cz];
+      if (normalSign >= 0) pushTriSmooth(list, [cx, cy, cz], p0, p1, n, n, n, col, opts);
+      else pushTriSmooth(list, [cx, cy, cz], p1, p0, n, n, n, col, opts);
+    }
+  }
+
+  // Smooth concave 60/40 leaded solder fillet cone around a trimmed component pin
+  function addSolderFillet(px, py, zBoard, dirZ, rBase, height) {
+    const solderCol = [0.85, 0.89, 0.94];
+    const zMid = zBoard + dirZ * height * 0.48;
+    const zTip = zBoard + dirZ * height;
+    addCylinder(px, py, zBoard, px, py, zMid, rBase, rBase * 0.56, 10, solderCol, { metal: 0.92, cap0: false });
+    addCylinder(px, py, zMid, px, py, zTip, rBase * 0.56, 0.24, 10, solderCol, { metal: 0.95, cap0: false });
+  }
+
+  function addTubePath(pts, radius, col, segs = 8, opts = {}) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      addCylinder(a[0], a[1], a[2], b[0], b[1], b[2], radius, radius, segs, col, opts);
+      if (i > 0) {
+        // Rounded knuckle at wire bend so joints stay seamless under macro zoom
+        addSphere(a[0], a[1], a[2], radius * 1.02, radius * 1.02, radius * 1.02, 4, segs, col, opts);
+      }
+    }
+  }
+
+  // Curved 90-degree bent metallic component lead from horizontal body into PCB hole
+  function addBentLead(xBody, yBody, zBody, xHole, yHole, zHole, radius, metalCol) {
+    const rBend = 0.55;
+    const dx = xHole - xBody, dy = yHole - yBody;
+    const lenXY = Math.hypot(dx, dy);
+    const zDir = zHole > zBody ? 1 : -1;
+    const pts = [[xBody, yBody, zBody]];
+    if (lenXY > rBend) {
+      const t = (lenXY - rBend) / lenXY;
+      pts.push([xBody + dx * t, yBody + dy * t, zBody]);
+      pts.push([xHole - dx * (rBend * 0.3 / lenXY), yHole - dy * (rBend * 0.3 / lenXY), zBody + zDir * rBend * 0.32]);
+      pts.push([xHole, yHole, zBody + zDir * rBend]);
+    }
+    pts.push([xHole, yHole, zHole]);
+    addTubePath(pts, radius, metalCol, 8, { metal: 0.90 });
+  }
+
+  // -------------------------------------------------------------------------
+  // TUTORIAL STAGE VISIBILITY IN 3D
+  // -------------------------------------------------------------------------
+  function getStageVisibility() {
+    if (!Sim.state.tutorialMode) {
+      return {
+        stepId: 99,
+        frontControls: true,
+        frontLeds: true,
+        backParts: true,
+        traces: true,
+        kapton: worldState.showHolders,
+        holders: worldState.showHolders,
+        armor: worldState.showArmor,
+        unlitLeds: false,
+      };
+    }
+    const stepId = Sim.state.tutorialStepId || 1;
+    return {
+      stepId,
+      frontControls: stepId >= 9,
+      frontLeds: stepId >= 12,
+      backParts: stepId >= 3,
+      traces: stepId >= 13,
+      kapton: stepId >= 19,
+      holders: stepId >= 20 ? worldState.showHolders : false,
+      armor: stepId >= 20 ? worldState.showArmor : false,
+      unlitLeds: stepId < 20,
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // PHYSICAL 30 AWG KYNAR WIRE ROUTER (STRIPPED ENDS, BENDS & CROSSING ARCHES)
+  // -------------------------------------------------------------------------
+  function buildOccupiedPadMap(leds) {
+    const map = new Map();
+    leds.forEach(led => {
+      Object.entries(led.pins).forEach(([pName, [c, r]]) => {
+        map.set(`${c},${r}`, `LED ${led.idx} ${pName} (${Sim.fmtCoord(c, r)})`);
+      });
+    });
+    const compNames = {
+      modeButton: 'MODE',
+      powerSwitch: 'PWR',
+      colorButton: 'COLOR',
+      attiny85: 'ATtiny85',
+      cap100nf: '0.1µF',
+      resistor: '330Ω',
+      diode: '1N4007',
+      cap470uf: '470µF',
+      battPads: 'BATT',
+    };
+    Object.entries(compNames).forEach(([key, short]) => {
+      const comp = Sim.COMPONENTS[key];
+      if (!comp || !comp.pins) return;
+      comp.pins.forEach(p => {
+        const [c, r] = p.coord;
+        const tag = p.label.replace(/\s*\(.*?\)/g, '');
+        map.set(`${c},${r}`, `${short} ${tag} (${Sim.fmtCoord(c, r)})`);
+      });
+    });
+    return map;
+  }
+
+  function splitPolylineAtPads(poly, padMap) {
+    const segs = [];
+    let cur = [poly[0]];
+    for (let i = 1; i < poly.length; i++) {
+      const pt = poly[i];
+      cur.push(pt);
+      const key = `${pt[0]},${pt[1]}`;
+      if (i < poly.length - 1 && padMap.has(key)) {
+        segs.push(cur);
+        cur = [pt];
+      }
+    }
+    if (cur.length >= 2) segs.push(cur);
+    return segs;
+  }
+
+  function roundPolyline2D(pts2, bendR) {
+    if (pts2.length <= 2) return pts2.slice();
+    const out = [pts2[0]];
+    for (let i = 1; i < pts2.length - 1; i++) {
+      const p0 = pts2[i - 1], p1 = pts2[i], p2 = pts2[i + 1];
+      const v1x = p0[0] - p1[0], v1y = p0[1] - p1[1];
+      const v2x = p2[0] - p1[0], v2y = p2[1] - p1[1];
+      const l1 = Math.hypot(v1x, v1y), l2 = Math.hypot(v2x, v2y);
+      if (l1 < 0.05 || l2 < 0.05) {
+        out.push(p1);
+        continue;
+      }
+      const r = Math.min(bendR, l1 * 0.42, l2 * 0.42);
+      const q0 = [p1[0] + (v1x / l1) * r, p1[1] + (v1y / l1) * r];
+      const q2 = [p1[0] + (v2x / l2) * r, p1[1] + (v2y / l2) * r];
+      // 4-step quadratic Bezier fillet around corner p1
+      for (let s = 0; s <= 4; s++) {
+        const t = s / 4;
+        const mt = 1 - t;
+        out.push([
+          mt * mt * q0[0] + 2 * mt * t * p1[0] + t * t * q2[0],
+          mt * mt * q0[1] + 2 * mt * t * p1[1] + t * t * q2[1],
+        ]);
+      }
+    }
+    out.push(pts2[pts2.length - 1]);
+    return out;
+  }
+
+  function resamplePolyline2D(pts2, stepMm) {
+    const out = [pts2[0]];
+    let totalLen = 0;
+    for (let i = 0; i < pts2.length - 1; i++) {
+      const a = pts2[i], b = pts2[i + 1];
+      const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      totalLen += d;
+      const n = Math.max(1, Math.ceil(d / stepMm));
+      for (let k = 1; k <= n; k++) {
+        const t = k / n;
+        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+    }
+    return { pts: out, totalLen };
+  }
+
+  function distPointToSeg2D(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    if (l2 < 1e-6) return Math.hypot(px - ax, py - ay);
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function routePhysicalKynarWire(pts2Raw, meta, placedSegs2D, zBoardSurface, zExplodeOff, padMap) {
+    const rounded = roundPolyline2D(pts2Raw, SPECS.WIRE_BEND_R);
+    const { pts, totalLen } = resamplePolyline2D(rounded, 0.75);
+    if (pts.length < 2) return;
+
+    const rIns = SPECS.WIRE_OD / 2;      // 0.250 mm exact 30 AWG PVDF jacket
+    const rCore = SPECS.WIRE_CORE_D / 2; // 0.128 mm exact 30 AWG bare tinned copper
+    const zFlat = zBoardSurface - rIns - 0.04 + zExplodeOff;
+    const zSolder = zBoardSurface - 0.18 + zExplodeOff;
+
+    const pStart = pts[0];
+    const pEnd = pts[pts.length - 1];
+    const cumD = [0];
+    for (let i = 1; i < pts.length; i++) {
+      cumD.push(cumD[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    }
+
+    // Compute realistic Z elevation at every sample:
+    // - Drops straight into solder fillet at start/end pads
+    // - Hugs the green FR-4 board flat at zFlat
+    // - Smoothly arches OVER any previously placed wire it crosses (0.56 mm bridge clearance!)
+    const pts3 = [];
+    const stripLen = Math.min(SPECS.WIRE_STRIP_LEN, totalLen * 0.28);
+
+    for (let i = 0; i < pts.length; i++) {
+      const [px, py] = pts[i];
+      const dFromStart = cumD[i];
+      const dFromEnd = totalLen - dFromStart;
+      const dEdge = Math.min(dFromStart, dFromEnd);
+
+      // Crossing check against all previously placed wires (ignore shared pad endpoints)
+      let maxStack = 0;
+      if (dEdge > 1.05) {
+        for (let s = 0; s < placedSegs2D.length; s++) {
+          const seg = placedSegs2D[s];
+          const dCross = distPointToSeg2D(px, py, seg.ax, seg.ay, seg.bx, seg.by);
+          if (dCross < 1.15) {
+            // Smooth cosine hump clearing the lower 0.50 mm wire
+            const u = Math.max(0, 1 - dCross / 1.15);
+            const hump = 0.5 * (1 - Math.cos(u * Math.PI));
+            const neededZ = seg.z - (SPECS.WIRE_OD + 0.08) * hump;
+            const lift = zFlat - neededZ;
+            if (lift > maxStack) maxStack = lift;
+          }
+        }
+      }
+
+      // Smooth ramp down from jacket into bare tinned copper inside the solder fillet
+      let z = zFlat - maxStack;
+      if (dEdge < stripLen) {
+        const u = dEdge / Math.max(0.01, stripLen);
+        z = zSolder + (zFlat - zSolder) * (u * u * (3 - 2 * u));
+      }
+      pts3.push([px, py, z]);
+    }
+
+    // Record this wire's 2D footprint so later wires automatically arch over it!
+    for (let i = 0; i < pts3.length - 1; i++) {
+      const a = pts3[i], b = pts3[i + 1];
+      if (cumD[i] > 0.9 && totalLen - cumD[i + 1] > 0.9) {
+        placedSegs2D.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], z: (a[2] + b[2]) / 2 });
+      }
+    }
+
+    // Split 3D path into: [Start Bare Tinned End] + [Colored Kynar Jacket] + [End Bare Tinned End]
+    const metalCol = [0.87, 0.91, 0.96];
+    const bareStartPts = [];
+    const jacketPts = [];
+    const bareEndPts = [];
+
+    for (let i = 0; i < pts3.length; i++) {
+      const d0 = cumD[i];
+      const d1 = totalLen - d0;
+      if (d0 <= stripLen) {
+        bareStartPts.push(pts3[i]);
+      }
+      if (d0 >= stripLen - 0.15 && d1 >= stripLen - 0.15) {
+        jacketPts.push(pts3[i]);
+      }
+      if (d1 <= stripLen) {
+        bareEndPts.push(pts3[i]);
+      }
+    }
+
+    if (bareStartPts.length >= 2) {
+      addTubePath(bareStartPts, rCore, metalCol, 6, { metal: 0.95 });
+    }
+    if (jacketPts.length >= 2) {
+      addTubePath(jacketPts, rIns, meta.col, 8, { metal: 0.12 });
+    } else {
+      // Very short direct pad-to-pad bridge
+      addTubePath(pts3, rCore * 1.15, metalCol, 6, { metal: 0.95 });
+    }
+    if (bareEndPts.length >= 2) {
+      addTubePath(bareEndPts, rCore, metalCol, 6, { metal: 0.95 });
+    }
+
+    // Small solder fillet anchor at pad endpoints if not already covered
+    const startKey = `${meta.c0},${meta.r0}`;
+    const endKey = `${meta.c1},${meta.r1}`;
+    wireTargets.push({
+      net: meta.net,
+      colorName: meta.colorName,
+      colorHex: meta.colorHex,
+      fromLabel: padMap.get(startKey) || Sim.fmtCoord(Math.round(meta.c0), Math.round(meta.r0)),
+      toLabel: padMap.get(endKey) || Sim.fmtCoord(Math.round(meta.c1), Math.round(meta.r1)),
+      fromCoord: [meta.c0, meta.r0],
+      toCoord: [meta.c1, meta.r1],
+      lengthMm: totalLen + 2.0, // includes stripped lead wrap allowance
+      pts3,
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // BUILD EXACT 0.01 mm DATASHEET 3D HARDWARE SCENE
+  // -------------------------------------------------------------------------
+  function rebuildScene() {
+    opaqueTris = [];
+    transTris = [];
+    ledAnchors = [];
+    hitTargets = [];
+    wireTargets = [];
+
+    const state = Sim.state;
+    const leds = Sim.activeLeds();
+    const COMPS = Sim.COMPONENTS;
+    const vis = getStageVisibility();
+    const ex = worldState.explode;
+
+    const zFrontCtrl = ex * 9.5;
+    const zFrontLed  = ex * 15.5;
+    const zTraces    = -ex * 5.5;
+    const zBackParts = -ex * 10.5;
+    const zAttinyEx  = -ex * 19.0;
+    const zKapton    = -ex * 22.0;
+    const zHolders   = -ex * 29.0;
+    const zArmorEx   = -ex * 38.0;
+
+    const METAL_TIN   = [0.82, 0.86, 0.91];
+    const METAL_STEEL = [0.76, 0.80, 0.86];
+    const METAL_GOLD  = [0.86, 0.72, 0.36];
+
+    // --- 1. 40.00 x 60.00 x 1.60 mm DOUBLE-SIDED FR-4 PERFBOARD ---
+    const pcbAlpha = worldState.ghostPcb ? 0.28 : 1.0;
+    const maskCol = [0.032, 0.32, 0.175];
+    const fr4CoreCol = [0.58, 0.54, 0.35]; // Authentic yellowish-olive fiberglass FR-4 cut edge!
+    const nxSub = 10, nySub = 14;
+    const dxSub = SPECS.BOARD_W / nxSub, dySub = SPECS.BOARD_H / nySub;
+    for (let ix = 0; ix < nxSub; ix++) {
+      const x0 = -SPECS.BOARD_W / 2 + ix * dxSub, x1 = x0 + dxSub;
+      for (let iy = 0; iy < nySub; iy++) {
+        const y0 = -SPECS.BOARD_H / 2 + iy * dySub, y1 = y0 + dySub;
+        addQuad(x0, y0,  HALF_T, x1, y0,  HALF_T, x1, y1,  HALF_T, x0, y1,  HALF_T, maskCol, { alpha: pcbAlpha });
+        addQuad(x1, y0, -HALF_T, x0, y0, -HALF_T, x0, y1, -HALF_T, x1, y1, -HALF_T, maskCol, { alpha: pcbAlpha });
+      }
+    }
+    // FR-4 fiberglass core edge (1.44 mm) + thin green solder mask lip (0.08 mm top/bottom)
+    const hw = SPECS.BOARD_W / 2, hh = SPECS.BOARD_H / 2;
+    addQuad(-hw,  hh,  HALF_T,  hw,  hh,  HALF_T,  hw,  hh, -HALF_T, -hw,  hh, -HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad(-hw, -hh, -HALF_T,  hw, -hh, -HALF_T,  hw, -hh,  HALF_T, -hw, -hh,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad( hw, -hh,  HALF_T,  hw, -hh, -HALF_T,  hw,  hh, -HALF_T,  hw,  hh,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad(-hw, -hh, -HALF_T, -hw, -hh,  HALF_T, -hw,  hh,  HALF_T, -hw,  hh, -HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+
+    // 4 Corner Unplated M2 Mounting Holes (±17.50, ±27.50 mm; ID 2.20 mm, matching PY-4cm*6cm board)
+    [[-SPECS.MOUNT_X, SPECS.MOUNT_Y], [SPECS.MOUNT_X, SPECS.MOUNT_Y], [-SPECS.MOUNT_X, -SPECS.MOUNT_Y], [SPECS.MOUNT_X, -SPECS.MOUNT_Y]].forEach(([mx, my]) => {
+      addDiscZ(mx, my,  HALF_T + 0.04, SPECS.MOUNT_ID / 2,  1, 16, [0.02, 0.03, 0.06]);
+      addDiscZ(mx, my, -HALF_T - 0.04, SPECS.MOUNT_ID / 2, -1, 16, [0.02, 0.03, 0.06]);
+    });
+
+    // 24 Solid Silver-Tinned Top & Bottom Oval Edge Pads (Cols 02..13 @ y = ±27.50 mm, no center hole)
+    for (let c = 2; c <= 13; c++) {
+      const px = mmX(c);
+      [SPECS.MOUNT_Y, -SPECS.MOUNT_Y].forEach(py => {
+        addOvalPadZ(px, py,  HALF_T + 0.03, 0.85, 1.45,  1, 12, METAL_TIN, { metal: 0.85, alpha: pcbAlpha });
+        addOvalPadZ(px, py, -HALF_T - 0.03, 0.85, 1.45, -1, 12, METAL_TIN, { metal: 0.85, alpha: pcbAlpha });
+      });
+    }
+
+    // 280 Plated Silver HASL Through-Hole Pads (14x20 @ 2.54 mm pitch, OD 1.70 mm, ID 1.00 mm)
+    const padR = SPECS.PAD_OD / 2;
+    const holeR = SPECS.PAD_ID / 2;
+    for (let r = 1; r <= 20; r++) {
+      const py = mmY(r);
+      for (let c = 1; c <= 14; c++) {
+        const px = mmX(c);
+        addDiscZ(px, py,  HALF_T + 0.025, padR,   1, 10, METAL_TIN, { metal: 0.82, alpha: pcbAlpha });
+        addDiscZ(px, py,  HALF_T + 0.04,  holeR,  1, 10, [0.04, 0.06, 0.09], { alpha: pcbAlpha });
+        addDiscZ(px, py, -HALF_T - 0.025, padR,  -1, 10, METAL_TIN, { metal: 0.82, alpha: pcbAlpha });
+        addDiscZ(px, py, -HALF_T - 0.04,  holeR, -1, 10, [0.04, 0.06, 0.09], { alpha: pcbAlpha });
+      }
+    }
+
+    // --- 2. KEYCHAIN DOUBLE-COIL SPLIT RING & SPRING BARREL (TOP-LEFT HOLE: -17.5, +27.5 mm!) ---
+    {
+      const kx = -SPECS.MOUNT_X, ky = SPECS.MOUNT_Y;
+      // Jump ring passing cleanly through Top-Left 2.20 mm hole (01A corner on Front / 01T on Back)
+      addTorus(kx, ky + 2.0, 0, 2.2, 0.44, 18, 8, 'yz', METAL_STEEL, { metal: 0.92 });
+      // Tight steel spring coil barrel (matching user's real keychain photos!)
+      for (let i = 0; i < 8; i++) {
+        const ly = ky + 5.0 + i * 1.45;
+        addTorus(kx, ly, 0, 2.75, 0.44, 20, 8, 'xz', METAL_STEEL, { metal: 0.94 });
+      }
+      // Double-coil steel split ring (22.0 mm OD)
+      addTorus(kx + 1.2, ky + 25.5,  0.42, 9.2, 0.72, 32, 10, 'xy', [0.84, 0.88, 0.94], { metal: 0.96 });
+      addTorus(kx + 1.2, ky + 25.5, -0.42, 9.2, 0.72, 32, 10, 'xy', [0.78, 0.82, 0.88], { metal: 0.94 });
+    }
+
+    // --- 3. FRONT CONTROLS (+Z): 6x6x5.5 mm TACTILE BUTTONS & SS12D00G3 SLIDE SWITCH ---
+    if (vis.frontControls) {
+      const drawTactile3D = (comp, c1, r1, c2, r2, accentCol) => {
+        const cx = (mmX(c1) + mmX(c2)) / 2;
+        const cy = (mmY(r1) + mmY(r2)) / 2;
+        const bz = HALF_T + zFrontCtrl;
+        // 4 flat stamped-metal bent legs extending from housing sides into the 4 pads
+        comp.pins.forEach(p => {
+          const px = mmX(p.coord[0]), py = mmY(p.coord[1]);
+          const sx = cx + Math.sign(px - cx) * 2.85;
+          const sy = py;
+          addBentLead(sx, sy, bz + 0.65, px, py, -HALF_T - 0.1, 0.24, METAL_TIN);
+          addSolderFillet(px, py, -HALF_T, -1, 0.76, 0.72);
+        });
+        // Black thermoplastic base (6.00 x 6.00 x 3.00 mm)
+        addBox(cx, cy, bz + SPECS.BTN_BASE_H / 2, SPECS.BTN_W, SPECS.BTN_W, SPECS.BTN_BASE_H, [0.11, 0.13, 0.17]);
+        // Brushed stainless steel cover plate (6.00 x 6.00 x 0.45 mm)
+        addBox(cx, cy, bz + SPECS.BTN_BASE_H + SPECS.BTN_CAP_H / 2, SPECS.BTN_W, SPECS.BTN_W, SPECS.BTN_CAP_H, METAL_STEEL, { metal: 0.88 });
+        // 4 Corner melted plastic retaining bosses (Ø 0.85 mm)
+        [[-2.20, -2.20], [2.20, -2.20], [-2.20, 2.20], [2.20, 2.20]].forEach(([dx, dy]) => {
+          addCylinder(cx + dx, cy + dy, bz + 3.40, cx + dx, cy + dy, bz + 3.72, 0.44, 0.36, 10, [0.09, 0.11, 0.15]);
+        });
+        // Accent collar ring + exact Ø 3.50 mm plunger rising to +5.50 mm total height
+        addCylinder(cx, cy, bz + 3.45, cx, cy, bz + 3.85, 1.92, 1.85, 20, accentCol);
+        addCylinder(cx, cy, bz + 3.45, cx, cy, bz + SPECS.BTN_TOTAL_H, SPECS.BTN_PLUNGER_D / 2, SPECS.BTN_PLUNGER_D / 2 - 0.08, 22, [0.13, 0.15, 0.20]);
+        hitTargets.push({ x: cx, y: cy, z: bz + 3.0, r: 4.6, item: comp, action: comp.id });
+      };
+
+      if (vis.stepId >= 9) drawTactile3D(COMPS.modeButton,  1, 18, 3, 20, [0.62, 0.32, 0.90]);
+      if (vis.stepId >= 11) drawTactile3D(COMPS.colorButton, 12, 18, 14, 20, [0.92, 0.24, 0.58]);
+
+      // PWR SPDT Slide Switch SS12D00G3 (8.60 x 4.30 x 3.80 mm shell + 3.00 mm G3 handle)
+      if (vis.stepId >= 10) {
+        const comp = COMPS.powerSwitch;
+        const cx = mmX(7);
+        const cy = mmY(19);
+        const bz = HALF_T + zFrontCtrl;
+        comp.pins.forEach(p => {
+          const px = mmX(p.coord[0]), py = mmY(p.coord[1]);
+          addBox(px, py, (HALF_T + bz) / 2, 0.60, 0.30, Math.abs(bz - HALF_T) + 1.8, METAL_TIN, { metal: 0.90 });
+          addSolderFillet(px, py, -HALF_T, -1, 0.76, 0.72);
+        });
+        // Inner dark phenolic base + brushed sheet-metal shell
+        addBox(cx, cy, bz + 0.5, SPECS.SW_W - 0.4, SPECS.SW_D - 0.3, 1.0, [0.12, 0.11, 0.10]);
+        addBox(cx, cy, bz + SPECS.SW_H / 2 + 0.1, SPECS.SW_W, SPECS.SW_D, SPECS.SW_H - 0.2, METAL_STEEL, { metal: 0.86 });
+        // Recessed track slot
+        addBox(cx, cy, bz + SPECS.SW_H + 0.02, 5.80, 1.70, 0.25, [0.05, 0.07, 0.11]);
+        // Ribbed G3 slider knob (2.00 x 1.50 x 3.00 mm, sliding ±1.50 mm)
+        const nubX = state.powerOn ? (cx + SPECS.SW_TRAVEL) : (cx - SPECS.SW_TRAVEL);
+        const nubCol = state.powerOn ? [0.06, 0.74, 0.50] : [0.34, 0.40, 0.48];
+        addBox(nubX, cy, bz + SPECS.SW_H + SPECS.SW_KNOB_H / 2, SPECS.SW_KNOB_W, SPECS.SW_KNOB_D, SPECS.SW_KNOB_H, nubCol);
+        // Grip ridges on top of handle
+        [-0.55, 0, 0.55].forEach(rx => {
+          addBox(nubX + rx, cy, bz + SPECS.SW_H + SPECS.SW_KNOB_H + 0.08, 0.22, SPECS.SW_KNOB_D - 0.1, 0.18, [0.05, 0.08, 0.12]);
+        });
+        hitTargets.push({ x: cx, y: cy, z: bz + 3.5, r: 5.2, item: comp, action: 'powerSwitch' });
+      }
+    }
+
+    // --- 4. WS2812D-F5 5 mm DIFFUSED LEDs (+3.00 mm STANDOFF + 4 SPLAYED LEGS) ---
+    if (vis.frontLeds) {
+      const baseZ = HALF_T + SPECS.LED_STANDOFF + zFrontLed;
+      const pinColMap = {
+        VDD:  [0.94, 0.27, 0.27],
+        GND:  [0.22, 0.74, 0.97],
+        DIN:  [0.96, 0.62, 0.04],
+        DOUT: [0.98, 0.75, 0.14],
+      };
+
+      leds.forEach((led) => {
+        const cx = (mmX(led.col) + mmX(led.col + 1)) / 2;
+        const cy = (mmY(led.row) + mmY(led.row + 1)) / 2;
+
+        // Determine true horizontal/vertical inline lead axis: from (DOUT,VDD) side -> (GND,DIN) side
+        const pinOrder = ['DOUT', 'VDD', 'GND', 'DIN'];
+        const midLeftX  = (mmX(led.pins.DOUT[0]) + mmX(led.pins.VDD[0])) / 2;
+        const midLeftY  = (mmY(led.pins.DOUT[1]) + mmY(led.pins.VDD[1])) / 2;
+        const midRightX = (mmX(led.pins.GND[0])  + mmX(led.pins.DIN[0])) / 2;
+        const midRightY = (mmY(led.pins.GND[1])  + mmY(led.pins.DIN[1])) / 2;
+        const [ux, uy] = norm3(midRightX - midLeftX, midRightY - midLeftY, 0);
+
+        // 4 real 0.50 mm splayed leads emerging inline at 1.27 mm pitch from underside of LED flange
+        pinOrder.forEach((pName, idx) => {
+          const [pc, pr] = led.pins[pName];
+          const hx = mmX(pc), hy = mmY(pr);
+          const inlineOff = (idx - 1.5) * SPECS.LED_INLINE_P; // -1.905, -0.635, +0.635, +1.905 mm
+          const sx = cx + ux * inlineOff;
+          const sy = cy + uy * inlineOff;
+
+          // Smooth 4-point S-splay curve from z = baseZ down into exact hole (hx, hy, HALF_T)
+          const pts = [
+            [sx, sy, baseZ + 0.15],
+            [sx + (hx - sx) * 0.28, sy + (hy - sy) * 0.28, HALF_T + (baseZ - HALF_T) * 0.68],
+            [sx + (hx - sx) * 0.76, sy + (hy - sy) * 0.76, HALF_T + (baseZ - HALF_T) * 0.30],
+            [hx, hy, HALF_T],
+            [hx, hy, -HALF_T - 0.15],
+          ];
+          addTubePath(pts, SPECS.LED_LEAD_W / 2, METAL_TIN, 6, { metal: 0.90 });
+
+          // Color-coded pin ring on front pad + authentic back 60/40 solder fillet cone
+          addDiscZ(hx, hy, HALF_T + 0.06, 0.62, 1, 10, pinColMap[pName]);
+          addSolderFillet(hx, hy, -HALF_T, -1, 0.78, 0.76);
+        });
+
+        // Exact Worldsemi WS2812D-F5 milky diffused epoxy body:
+        // Flange (Ø 5.80 x 1.00 mm with flat index notch) + Cylinder (Ø 5.00 x 5.20 mm) + Dome (r = 2.50 mm) = 8.70 mm
+        const milky = [0.89, 0.92, 0.95];
+        const zFlangeTop = baseZ + SPECS.LED_FLANGE_H;
+        const zCylTop    = zFlangeTop + SPECS.LED_CYL_H;
+
+        // Subtle internal dark silicon WS2812 die + reflective silver cup at base (visible at flange bottom)
+        addBox(cx, cy, baseZ + 0.35, 1.30, 1.30, 0.35, [0.22, 0.25, 0.30]);
+
+        addCylinder(cx, cy, baseZ, cx, cy, zFlangeTop, SPECS.LED_FLANGE_D / 2, SPECS.LED_FLANGE_D / 2, 22, milky, {
+          flatChord: 2.55, ledIdx: led.idx,
+        });
+        addCylinder(cx, cy, zFlangeTop, cx, cy, zCylTop, SPECS.LED_BODY_D / 2, SPECS.LED_BODY_D / 2 - 0.04, 22, milky, {
+          cap0: false, cap1: false, ledIdx: led.idx,
+        });
+        addDome(cx, cy, zCylTop, SPECS.LED_DOME_R - 0.04, 8, 22, milky, { ledIdx: led.idx });
+
+        ledAnchors.push({ idx: led.idx, x: cx, y: cy, z: zCylTop + SPECS.LED_DOME_R * 0.55, topZ: zCylTop + SPECS.LED_DOME_R, baseZ, led });
+        hitTargets.push({ x: cx, y: cy, z: baseZ + 4.4, r: 3.4, item: led, action: 'led' });
+      });
+    }
+
+    // --- 5. BACK-MOUNTED SUPPORT HARDWARE (-Z) ---
+    if (vis.backParts) {
+      const bz = -HALF_T + zBackParts;
+
+      // 5a. 8-Pin DIP IC Socket (Step 3+) + Removable ATtiny85-20PU (inserted at Step 18!)
+      if (vis.stepId >= 3) {
+        const comp = COMPS.attiny85;
+        const chipInserted = vis.stepId >= 18;
+        const xMin = mmX(6), xMax = mmX(9);
+        const yTop = mmY(9), yBot = mmY(12);
+        const cx = (xMin + xMax) / 2;
+        const cy = (yTop + yBot) / 2;
+        const icZ = -HALF_T + zAttinyEx;
+
+        // Socket perimeter frame walls (open center window 5.20 x 6.20 mm!)
+        const sh = SPECS.SOCK_H;
+        const zSockMid = bz - sh / 2;
+        const sockCol = [0.14, 0.17, 0.23];
+        addBox(cx, yTop, zSockMid, SPECS.SOCK_L, 2.20, sh, sockCol);
+        addBox(cx, yBot, zSockMid, SPECS.SOCK_L, 2.20, sh, sockCol);
+        addBox(xMin - 0.80, cy, zSockMid, 1.40, 5.40, sh - 0.5, sockCol);
+        addBox(xMax + 0.80, cy, zSockMid, 1.40, 5.40, sh - 0.5, sockCol);
+
+        comp.pins.forEach(p => {
+          const px = mmX(p.coord[0]), py = mmY(p.coord[1]);
+          addBox(px, py, (HALF_T + bz - sh) / 2, 0.50, 0.28, Math.abs(bz - HALF_T) + sh + 0.5, METAL_TIN, { metal: 0.88 });
+          addBox(px, py, bz - sh - 0.04, 0.95, 0.95, 0.14, [0.76, 0.68, 0.42], { metal: 0.85 });
+          addSolderFillet(px, py, HALF_T, 1, 0.68, 0.46);
+
+          if (chipInserted) {
+            const yBodyEdge = py > cy ? (cy + SPECS.MCU_W / 2 - 0.1) : (cy - SPECS.MCU_W / 2 + 0.1);
+            addBox(px, (yBodyEdge + py) / 2, icZ - 5.80, 1.32, Math.abs(py - yBodyEdge) + 0.3, 0.32, METAL_TIN, { metal: 0.92 });
+            addBox(px, py, icZ - 4.95, 1.15, 0.30, 1.55, METAL_TIN, { metal: 0.92 });
+            addBox(px, py, icZ - 3.25, 0.48, 0.26, 2.00, METAL_TIN, { metal: 0.92 });
+          }
+        });
+
+        const zMcuCenter = icZ - 4.20 - SPECS.MCU_H / 2;
+        if (chipInserted) {
+          addBevelBox(cx, cy, zMcuCenter, SPECS.MCU_L, SPECS.MCU_W, SPECS.MCU_H, 0.35, [0.09, 0.11, 0.14]);
+          addCylinder(xMin - 0.85, cy, icZ - 7.52, xMin - 0.85, cy, icZ - 7.20, 0.85, 0.85, 14, [0.22, 0.26, 0.33]);
+          addDiscZ(xMin - 0.05, yTop - 1.55, icZ - 7.53, 0.55, -1, 14, [0.76, 0.82, 0.90], { metal: 0.4 });
+        }
+
+        hitTargets.push({ x: cx, y: cy, z: chipInserted ? zMcuCenter : zSockMid, r: 6.4, item: comp, action: 'comp' });
+      }
+
+      // 5b. 100 nF (0.1 uF, marked 104) 50 V Ceramic Disc Cap (Step 4+)
+      if (vis.stepId >= 4) {
+        const comp = COMPS.cap100nf;
+        const x = mmX(5), y1 = mmY(10), y2 = mmY(12);
+        const cy = (y1 + y2) / 2;
+        [y1, y2].forEach(py => {
+          addBentLead(x, cy + (py - cy) * 0.55, bz - 1.55, x, py, HALF_T + 0.1, 0.25, METAL_TIN);
+          addSolderFillet(x, py, HALF_T, 1, 0.66, 0.45);
+        });
+        // Lenticular ochre-amber ceramic disc tilted flat inside center bay
+        addSphere(x, cy, bz - 1.70, SPECS.CAP104_T / 2, SPECS.CAP104_D / 2, SPECS.CAP104_T / 2, 10, 18, [0.87, 0.53, 0.09]);
+        hitTargets.push({ x, y: cy, z: bz - 1.70, r: 3.1, item: comp, action: 'comp' });
+      }
+
+      // 5c. 330 Ohm 1/4 W Blue 5-Band Metal-Film Axial Resistor (Step 5+, matching real stock)
+      if (vis.stepId >= 5) {
+        const comp = COMPS.resistor;
+        const x = mmX(10), y1 = mmY(9), y2 = mmY(12);
+        const cy = (y1 + y2) / 2;
+        const zR = bz - 1.30;
+        const rBody = [0.22, 0.65, 0.90];
+        addBentLead(x, cy + SPECS.RES_L / 2, zR, x, y1, HALF_T + 0.1, SPECS.RES_LEAD_D / 2, METAL_TIN);
+        addBentLead(x, cy - SPECS.RES_L / 2, zR, x, y2, HALF_T + 0.1, SPECS.RES_LEAD_D / 2, METAL_TIN);
+        addSolderFillet(x, y1, HALF_T, 1, 0.66, 0.45);
+        addSolderFillet(x, y2, HALF_T, 1, 0.66, 0.45);
+
+        // End bulbous caps + tapered waist (exact 6.30 mm total length)
+        const hl = SPECS.RES_L / 2;
+        addCylinder(x, cy - hl,        zR, x, cy - hl + 1.05, zR, SPECS.RES_D_END / 2, SPECS.RES_D_END / 2, 18, rBody);
+        addCylinder(x, cy - hl + 1.05, zR, x, cy - hl + 1.55, zR, SPECS.RES_D_END / 2, SPECS.RES_D_MID / 2, 18, rBody, { cap0: false, cap1: false });
+        addCylinder(x, cy - hl + 1.55, zR, x, cy + hl - 1.55, zR, SPECS.RES_D_MID / 2, SPECS.RES_D_MID / 2, 18, rBody, { cap0: false, cap1: false });
+        addCylinder(x, cy + hl - 1.55, zR, x, cy + hl - 1.05, zR, SPECS.RES_D_MID / 2, SPECS.RES_D_END / 2, 18, rBody, { cap0: false, cap1: false });
+        addCylinder(x, cy + hl - 1.05, zR, x, cy + hl,        zR, SPECS.RES_D_END / 2, SPECS.RES_D_END / 2, 18, rBody);
+
+        // Exact 5 Color Bands: Orange (3), Orange (3), Black (0), Black (x1), Brown (±1%)
+        [
+          [ 2.15, SPECS.RES_D_END / 2 + 0.04, [0.97, 0.44, 0.08], 0.0],
+          [ 1.15, SPECS.RES_D_MID / 2 + 0.04, [0.97, 0.44, 0.08], 0.0],
+          [ 0.15, SPECS.RES_D_MID / 2 + 0.04, [0.08, 0.09, 0.12], 0.0],
+          [-0.85, SPECS.RES_D_MID / 2 + 0.04, [0.08, 0.09, 0.12], 0.0],
+          [-2.05, SPECS.RES_D_END / 2 + 0.04, [0.46, 0.21, 0.06], 0.0],
+        ].forEach(([dy, rb, col, met]) => {
+          addCylinder(x, cy + dy - 0.28, zR, x, cy + dy + 0.28, zR, rb, rb, 18, col, { cap0: false, cap1: false, metal: met });
+        });
+        hitTargets.push({ x, y: cy, z: zR, r: 3.6, item: comp, action: 'comp' });
+      }
+
+      // 5d. 1N4007 DO-41 Silicon Diode (Step 6+)
+      if (vis.stepId >= 6) {
+        const comp = COMPS.diode;
+        const x = mmX(2), yK = mmY(14), yA = mmY(17);
+        const cy = (yK + yA) / 2;
+        const zD = bz - 1.45;
+        addBentLead(x, cy + SPECS.DIODE_L / 2, zD, x, yK, HALF_T + 0.1, SPECS.DIODE_LEAD_D / 2, METAL_TIN);
+        addBentLead(x, cy - SPECS.DIODE_L / 2, zD, x, yA, HALF_T + 0.1, SPECS.DIODE_LEAD_D / 2, METAL_TIN);
+        addSolderFillet(x, yK, HALF_T, 1, 0.72, 0.48);
+        addSolderFillet(x, yA, HALF_T, 1, 0.72, 0.48);
+
+        addCylinder(x, cy - SPECS.DIODE_L / 2, zD, x, cy + SPECS.DIODE_L / 2, zD, SPECS.DIODE_D / 2, SPECS.DIODE_D / 2, 20, [0.10, 0.11, 0.13]);
+        // Silver-grey Cathode band (1.00 mm wide) at upper 02N end
+        addCylinder(x, cy + 1.05, zD, x, cy + 2.05, zD, SPECS.DIODE_D / 2 + 0.04, SPECS.DIODE_D / 2 + 0.04, 20, [0.88, 0.91, 0.95], { cap0: false, cap1: false, metal: 0.70 });
+        hitTargets.push({ x, y: cy, z: zD, r: 3.8, item: comp, action: 'comp' });
+      }
+
+      // 5e. 470 uF 10 V Black Electrolytic Cap Bent 90 deg Flat UPWARD along Col 14 (Rows O -> K, clearing 14R-14T!)
+      if (vis.stepId >= 7) {
+        const comp = COMPS.cap470uf;
+        const x = mmX(14), yP = mmY(15), yN = mmY(16);
+        const zC = bz - SPECS.CAP470_D / 2 - 0.15;
+        const yBotCan = yP + 1.20; // Rubber bung sits just above 14O, leaving 14O & 14P open for wiring!
+        const yTopCan = yBotCan + SPECS.CAP470_L;
+        const cy = (yBotCan + yTopCan) / 2;
+
+        // Radial leads curving from 14O (+) and 14P (-) UP into bottom rubber bung
+        addBentLead(x - 0.8, yBotCan + 0.4, zC + 0.6, x, yP, HALF_T + 0.1, SPECS.CAP470_LEAD_D / 2, METAL_TIN);
+        addBentLead(x + 0.8, yBotCan + 0.4, zC - 0.6, x, yN, HALF_T + 0.1, SPECS.CAP470_LEAD_D / 2, METAL_TIN);
+        addSolderFillet(x, yP, HALF_T, 1, 0.68, 0.46);
+        addSolderFillet(x, yN, HALF_T, 1, 0.68, 0.46);
+
+        // Black PVC heat-shrink cylinder (6.00 x 11.00 mm) matching user's real bench cap
+        const capBlk = [0.09, 0.10, 0.13];
+        const rCap = SPECS.CAP470_D / 2;
+        addCylinder(x, yBotCan,        zC, x, yBotCan + 1.10, zC, rCap - 0.12, rCap, 24, [0.14, 0.15, 0.18]);
+        addCylinder(x, yBotCan + 1.10, zC, x, yBotCan + 1.55, zC, rCap, rCap - 0.22, 24, capBlk, { cap0: false, cap1: false });
+        addCylinder(x, yBotCan + 1.55, zC, x, yBotCan + 2.00, zC, rCap - 0.22, rCap, 24, capBlk, { cap0: false, cap1: false });
+        addCylinder(x, yBotCan + 2.00, zC, x, yTopCan - 0.30, zC, rCap, rCap, 24, capBlk, { cap0: false, cap1: false, metal: 0.20 });
+        // Exposed bare-aluminum pressure-vent top disc
+        addCylinder(x, yTopCan - 0.30, zC, x, yTopCan, zC, rCap - 0.10, rCap - 0.25, 24, [0.84, 0.88, 0.92], { metal: 0.94 });
+        // Pale silver-grey negative (-) polarity stripe band
+        addCylinder(x, yBotCan + 2.20, zC, x, yBotCan + 4.80, zC, rCap + 0.04, rCap + 0.04, 24, [0.80, 0.85, 0.90], { cap0: false, cap1: false });
+
+        hitTargets.push({ x, y: cy, z: zC, r: 4.8, item: comp, action: 'comp' });
+      }
+
+      // 5f. Rear Battery Lead Pads (Step 15+)
+      if (vis.stepId >= 15) {
+        const comp = COMPS.battPads;
+        const p1x = mmX(7), p2x = mmX(10), py = mmY(20);
+        addDiscZ(p1x, py, -HALF_T - 0.09, 1.10, -1, 14, [0.94, 0.27, 0.27]);
+        addDiscZ(p2x, py, -HALF_T - 0.09, 1.10, -1, 14, [0.22, 0.74, 0.97]);
+        addSolderFillet(p1x, py, -HALF_T, -1, 0.76, 0.70);
+        addSolderFillet(p2x, py, -HALF_T, -1, 0.76, 0.70);
+        hitTargets.push({ x: (p1x + p2x) / 2, y: py, z: -HALF_T - 0.5, r: 3.6, item: comp, action: 'comp' });
+      }
+    }
+
+    // --- 6. REAL PHYSICAL 30 AWG KYNAR POINT-TO-POINT WIRING (7-COLOR ZERO-CONFUSION SCHEME) ---
+    // Red=Regulated 5.3V VCC · Black=0V GND · Yellow=DATA · White=Pre-diode 6V · Purple=MODE · Blue=COLOR · Green=Series Link
+    if (vis.traces) {
+      const sets = Sim.getTraceSets();
+      const padMap = buildOccupiedPadMap(leds);
+      const placedSegs2D = [];
+
+      const routeNetPolys = (polylines, net, colorName, colorHex, col) => {
+        polylines.forEach(poly => {
+          const discreteSegs = splitPolylineAtPads(poly, padMap);
+          discreteSegs.forEach(seg => {
+            const pts2 = seg.map(([c, r]) => [mmX(c), mmY(r)]);
+            const first = seg[0], last = seg[seg.length - 1];
+            routePhysicalKynarWire(
+              pts2,
+              {
+                net,
+                colorName,
+                colorHex,
+                col,
+                c0: first[0], r0: first[1],
+                c1: last[0],  r1: last[1],
+              },
+              placedSegs2D,
+              -HALF_T,
+              zTraces,
+              padMap
+            );
+          });
+        });
+      };
+
+      // Phase 3 build order: 1. Yellow DATA -> 2. Red VCC -> 3. Black GND -> 4. White/Purple/Blue Controls
+      if (state.layers.data) {
+        routeNetPolys(sets.data, 'DATA', 'Yellow 30AWG', '#facc15', [0.96, 0.78, 0.08]);
+      }
+      if (state.layers.vcc) {
+        routeNetPolys(sets.vcc, 'VCC 5.3V', 'Red 30AWG', '#ef4444', [0.92, 0.16, 0.16]);
+      }
+      if (state.layers.gnd) {
+        routeNetPolys(sets.gnd, 'GND 0V', 'Black 30AWG', '#94a3b8', [0.11, 0.13, 0.17]);
+      }
+      if (state.layers.ctrl && sets.ctrl.length >= 4) {
+        routeNetPolys([sets.ctrl[0]], 'RAW 6V',    'White 30AWG',  '#f8fafc', [0.94, 0.96, 0.98]);
+        routeNetPolys([sets.ctrl[1]], 'SW 6V→D1',  'White 30AWG',  '#f8fafc', [0.94, 0.96, 0.98]);
+        routeNetPolys([sets.ctrl[2]], 'MODE PB3',  'Purple 30AWG', '#c084fc', [0.66, 0.34, 0.96]);
+        routeNetPolys([sets.ctrl[3]], 'COLOR PB4', 'Blue 30AWG',   '#38bdf8', [0.14, 0.52, 0.96]);
+      }
+    }
+
+    // --- 7. SPLIT 20 mm KAPTON POLYIMIDE TAPE (2 OVERLAPPING LAYERS, OPEN CENTER BAY) ---
+    if (vis.kapton) {
+      const kz = -HALF_T - 2.42 + zKapton;
+      const topCenterY = (mmY(1) + mmY(8)) / 2 + 0.3;
+      const botCenterY = (mmY(13) + mmY(19)) / 2 - 0.2;
+      addBox(0, topCenterY, kz, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.34 });
+      addBox(0, botCenterY, kz, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.34 });
+    }
+
+    // --- 8. REAR POWER STAGE: TWIN 23.00 mm CR2032 HOLDERS + SOLDER TABS + SERIES LEADS ---
+    if (vis.holders) {
+      const hz = -HALF_T - 2.80 + zHolders;
+      if (state.powerSource === 'usb_lipo') {
+        const ly = mmY(16.5);
+        addBox(0, ly, hz - 2.3, 21.0, 14.5, 4.4, [0.18, 0.22, 0.30], { metal: 0.55 });
+        addBox(0, ly + 6.5, hz - 2.3, 18.0, 2.0, 4.6, [0.90, 0.62, 0.08], { alpha: 0.72 });
+        // White (+) and Black (-) power leads from LiPo protection board to 07T & 10T
+        addTubePath([[-2.0, ly - 7.0, hz - 2.3], [mmX(7), mmY(20), hz - 1.2], [mmX(7), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.94, 0.96, 0.98], 8);
+        addTubePath([[ 2.0, ly - 7.0, hz - 2.3], [mmX(10), mmY(20), hz - 1.2], [mmX(10), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.11, 0.13, 0.17], 8);
+        hitTargets.push({ x: 0, y: ly, z: hz - 2.3, r: 9.0, item: COMPS.backBatteryPack, action: 'comp' });
+      } else {
+        const yH1 = mmY(3.8);
+        const yH2 = mmY(17.4);
+        const rHold = SPECS.HOLDER_D / 2; // 11.50 mm exact
+        const rCell = SPECS.CELL_D / 2;   // 10.00 mm exact
+
+        [yH1, yH2].forEach((cy, hi) => {
+          // Real closed-wall 23.5 mm black PPS PCB-mount CR2032 holder + rectangular (+) spring clip housing
+          addCylinder(0, cy, hz, 0, cy, hz - 1.40, rHold, rHold, 30, [0.09, 0.11, 0.15]);
+          addCylinder(0, cy, hz - 1.40, 0, cy, hz - SPECS.HOLDER_H + 0.6, rHold, rHold, 30, [0.10, 0.12, 0.16], { cap0: false, cap1: false });
+          // Rectangular (+) terminal spring-housing protrusion (Top: points toward Col 01 / -X; Bottom: points toward Col 14 / +X below 14P!)
+          const tabDir = hi === 0 ? -1 : 1;
+          addBox(tabDir * (rHold + 1.8), cy, hz - SPECS.HOLDER_H / 2, 4.2, 6.2, SPECS.HOLDER_H - 0.4, [0.09, 0.11, 0.15]);
+          // Exact IEC 20.00 x 3.20 mm brushed stainless Energizer ECR2032 cell seated inside rim
+          addCylinder(0, cy, hz - 2.60, 0, cy, hz - 2.60 - SPECS.CELL_H, rCell, rCell, 32, [0.80, 0.84, 0.90], { metal: 0.94 });
+          addCylinder(0, cy, hz - 5.80, 0, cy, hz - 6.00, rCell, rCell - 0.45, 32, [0.86, 0.90, 0.95], { metal: 0.96 });
+          // Bent-flat bottom PCB pins protruding cleanly at (+) housing and opposite (-) edge
+          const pinPosX = tabDir * (rHold + 3.2);
+          const pinNegX = -tabDir * (rHold + 0.9);
+          addBox(pinPosX, cy, hz - 0.45, 2.2, 1.2, 0.35, METAL_TIN, { metal: 0.92 });
+          addBox(pinNegX, cy, hz - 0.45, 2.2, 1.2, 0.35, METAL_TIN, { metal: 0.92 });
+          addSphere(pinPosX, cy, hz - 0.65, 0.65, 0.65, 0.45, 5, 10, METAL_TIN, { metal: 0.95 });
+          addSphere(pinNegX, cy, hz - 0.65, 0.65, 0.65, 0.45, 5, 10, METAL_TIN, { metal: 0.95 });
+
+          hitTargets.push({ x: 0, y: cy, z: hz - 3.8, r: 9.8, item: COMPS.backBatteryPack, action: 'comp' });
+        });
+
+        // Physical insulated series & power leads attached directly to the bent-flat holder pins:
+        const rBatt = SPECS.BATT_WIRE_OD / 2;
+        const rCore = SPECS.WIRE_CORE_D / 2;
+        // 1. Series link (Green): Top Holder (+) (-X) -> Bottom Holder (-) (-X)
+        const seriesPts = [
+          [-rHold - 3.2, yH1, hz - 0.65],
+          [-rHold - 4.0, yH1 - 2.5, hz - 0.85],
+          [-rHold - 4.0, 0, hz - 0.85],
+          [-rHold - 3.0, yH2 + 2.5, hz - 0.85],
+          [-rHold - 0.9, yH2, hz - 0.65],
+        ];
+        addTubePath(seriesPts, rBatt, [0.12, 0.78, 0.34], 8);
+
+        // 2. BATT+ White lead (Raw 6V pre-diode): Bottom Holder (+) (+X, Col 14 side) -> routed to 07T (BATT+ pigtail!)
+        const battPosPts = [
+          [rHold + 3.2, yH2, hz - 0.65],
+          [rHold + 3.8, yH2 - 4.5, hz - 0.80],
+          [8.0, mmY(19.9), hz - 0.5],
+          [mmX(7) + 0.8, mmY(20), -HALF_T - 0.55],
+        ];
+        addTubePath(battPosPts, rBatt, [0.94, 0.96, 0.98], 8);
+        addTubePath([[mmX(7) + 0.8, mmY(20), -HALF_T - 0.55], [mmX(7), mmY(20), -HALF_T - 0.2]], rCore * 1.2, METAL_TIN, 6, { metal: 0.95 });
+
+        // 3. BATT- Black lead (0V GND): Top Holder (-) (+X) -> down edge -> 10T (BATT- pigtail!)
+        const battNegPts = [
+          [rHold + 0.9, yH1, hz - 0.65],
+          [rHold + 2.5, yH1 - 2.5, hz - 0.85],
+          [rHold + 2.8, -4.5, hz - 0.85],
+          [rHold + 2.0, mmY(19.6), hz - 0.80],
+          [mmX(10) + 0.9, mmY(20), -HALF_T - 0.55],
+        ];
+        addTubePath(battNegPts, rBatt, [0.11, 0.13, 0.17], 8);
+        addTubePath([[mmX(10) + 0.9, mmY(20), -HALF_T - 0.55], [mmX(10), mmY(20), -HALF_T - 0.2]], rCore * 1.2, METAL_TIN, 6, { metal: 0.95 });
+
+        // Translucent amber Kapton terminal insulation patches over 07T & 10T (Step 20!)
+        addBox(mmX(7),  mmY(20), -HALF_T - 0.95 + zKapton * 0.4, 3.0, 3.0, 0.08, [0.94, 0.58, 0.06], { alpha: 0.36 });
+        addBox(mmX(10), mmY(20), -HALF_T - 0.95 + zKapton * 0.4, 3.0, 3.0, 0.08, [0.94, 0.58, 0.06], { alpha: 0.36 });
+      }
+    }
+
+    // --- 9. OPTIONAL BACK ARMOR (MECH1): 40x60x2 mm CLEAR ACRYLIC + 3x M2x16 + 9x M2 NUTS ---
+    if (vis.armor) {
+      const zPlateFront = -HALF_T - SPECS.ACRYLIC_GAP + zArmorEx; // -11.20 mm (10.40 mm rear gap)
+      const zPlateBack  = zPlateFront - SPECS.ACRYLIC_T;          // -13.20 mm (exact 2.00 mm plate)
+
+      // 3 non-keyring corners: Top-Right, Bottom-Left, Bottom-Right (Top-Left left open for keychain!)
+      const screwCorners = [
+        [ SPECS.MOUNT_X,  SPECS.MOUNT_Y],
+        [-SPECS.MOUNT_X, -SPECS.MOUNT_Y],
+        [ SPECS.MOUNT_X, -SPECS.MOUNT_Y],
+      ];
+      screwCorners.forEach(([sx, sy]) => {
+        // M2 x 16.00 mm stainless pan-head screw entering from Front (+Z)
+        addCylinder(sx, sy, HALF_T, sx, sy, HALF_T + SPECS.M2_HEAD_H, SPECS.M2_HEAD_D / 2, SPECS.M2_HEAD_D / 2 - 0.25, 16, METAL_STEEL, { metal: 0.94 });
+        // Phillips cross slot on screw head
+        addBox(sx, sy, HALF_T + SPECS.M2_HEAD_H + 0.03, 2.0, 0.38, 0.14, [0.16, 0.20, 0.26]);
+        addBox(sx, sy, HALF_T + SPECS.M2_HEAD_H + 0.03, 0.38, 2.0, 0.14, [0.16, 0.20, 0.26]);
+        // 16.00 mm threaded stainless shaft (z = +0.80 down to -15.20 mm)
+        addCylinder(sx, sy, HALF_T, sx, sy, HALF_T - SPECS.M2_LEN + zArmorEx * 0.5, SPECS.M2_SHAFT_D / 2, SPECS.M2_SHAFT_D / 2, 14, [0.74, 0.78, 0.84], { metal: 0.92 });
+
+        // 3x ISO M2 Hex Nuts per corner (4.00 mm AF x 1.60 mm thick)
+        // Nut 1: locked directly behind perfboard (-0.80 to -2.40 mm)
+        addHexNutZ(sx, sy, -HALF_T - SPECS.M2_NUT_H, -HALF_T, SPECS.M2_NUT_AF, 0, METAL_STEEL, { metal: 0.92 });
+        // Nut 2: spacer nut directly in front of acrylic plate
+        addHexNutZ(sx, sy, zPlateFront, zPlateFront + SPECS.M2_NUT_H, SPECS.M2_NUT_AF, 0, METAL_STEEL, { metal: 0.92 });
+        // Nut 3: retaining nut behind the 2.00 mm acrylic plate
+        addHexNutZ(sx, sy, zPlateBack - SPECS.M2_NUT_H, zPlateBack, SPECS.M2_NUT_AF, 0, METAL_STEEL, { metal: 0.92 });
+      });
+
+      // 40.00 x 60.00 x 2.00 mm optically clear laser-cut acrylic armor plate
+      addBox(0, 0, (zPlateFront + zPlateBack) / 2, SPECS.BOARD_W, SPECS.BOARD_H, SPECS.ACRYLIC_T, [0.76, 0.89, 0.98], { alpha: 0.22, metal: 0.45 });
+      // Crisp frosted/polished glass perimeter edge highlight
+      const aEdge = [0.68, 0.88, 0.99];
+      addBox(0,  hh - 0.15, (zPlateFront + zPlateBack) / 2, SPECS.BOARD_W, 0.30, SPECS.ACRYLIC_T, aEdge, { alpha: 0.52 });
+      addBox(0, -hh + 0.15, (zPlateFront + zPlateBack) / 2, SPECS.BOARD_W, 0.30, SPECS.ACRYLIC_T, aEdge, { alpha: 0.52 });
+      addBox( hw - 0.15, 0, (zPlateFront + zPlateBack) / 2, 0.30, SPECS.BOARD_H, SPECS.ACRYLIC_T, aEdge, { alpha: 0.52 });
+      addBox(-hw + 0.15, 0, (zPlateFront + zPlateBack) / 2, 0.30, SPECS.BOARD_H, SPECS.ACRYLIC_T, aEdge, { alpha: 0.52 });
+    }
+
+    if (gl) uploadWebGLBuffers();
+    worldState.sceneDirty = false;
+  }
+
+  // -------------------------------------------------------------------------
+  // WEBGL 1.0 BACKEND (SMOOTH-NORMAL PBR/BLINN-PHONG + HARDWARE Z-BUFFER)
+  // -------------------------------------------------------------------------
+  function initWebGL(canvas) {
+    const ctx = canvas.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: false })
+      || canvas.getContext('experimental-webgl', { antialias: true, alpha: true });
+    if (!ctx) return false;
+    gl = ctx;
+
+    const vsSrc = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      attribute vec4 aCol;
+      attribute vec2 aMat; // x = emissive, y = metalness
+      uniform mat4 uMvp;
+      varying vec3 vNorm;
+      varying vec3 vWorldPos;
+      varying vec4 vCol;
+      varying vec2 vMat;
+      void main() {
+        gl_Position = uMvp * vec4(aPos, 1.0);
+        vWorldPos = aPos;
+        vNorm = aNorm;
+        vCol = aCol;
+        vMat = aMat;
+      }
+    `;
+    const fsSrc = `
+      precision mediump float;
+      uniform vec3 uCamPos;
+      varying vec3 vNorm;
+      varying vec3 vWorldPos;
+      varying vec4 vCol;
+      varying vec2 vMat;
+      void main() {
+        vec3 N = normalize(vNorm);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        if (dot(N, V) < 0.0) N = -N;
+        vec3 L1 = normalize(vec3(0.48, 0.68, 0.82));
+        vec3 L2 = normalize(vec3(-0.62, -0.32, -0.78));
+        vec3 L3 = normalize(vec3(0.10, -0.80, 0.45));
+        float d1 = max(dot(N, L1), 0.0);
+        float d2 = max(dot(N, L2), 0.0);
+        float d3 = max(dot(N, L3), 0.0);
+        vec3 H1 = normalize(L1 + V);
+        vec3 H2 = normalize(L2 + V);
+        float metal = vMat.y;
+        float shininess = mix(22.0, 64.0, metal);
+        float specStrength = mix(0.18, 0.72, metal);
+        float s1 = pow(max(dot(N, H1), 0.0), shininess) * specStrength;
+        float s2 = pow(max(dot(N, H2), 0.0), shininess * 0.8) * specStrength * 0.55;
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * mix(0.14, 0.32, metal);
+        vec3 specCol = mix(vec3(1.0), vCol.rgb * 1.15, metal * 0.65);
+        vec3 diffuse = vCol.rgb * (0.28 + d1 * 0.62 + d2 * 0.38 + d3 * 0.14);
+        vec3 lit = diffuse + specCol * (s1 + s2) + vec3(0.45, 0.70, 0.98) * rim;
+        vec3 finalCol = mix(lit, vCol.rgb * 1.18, clamp(vMat.x, 0.0, 1.0));
+        gl_FragColor = vec4(finalCol, vCol.a);
+      }
+    `;
+
+    const compile = (type, src) => {
+      const sh = gl.createShader(type);
+      gl.shaderSource(sh, src);
+      gl.compileShader(sh);
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return null;
+      return sh;
+    };
+    const vs = compile(gl.VERTEX_SHADER, vsSrc);
+    const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return false;
+
+    glProg = gl.createProgram();
+    gl.attachShader(glProg, vs);
+    gl.attachShader(glProg, fs);
+    gl.linkProgram(glProg);
+    if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) return false;
+
+    glBufOpaque = gl.createBuffer();
+    glBufTrans  = gl.createBuffer();
+    glBufLed    = gl.createBuffer();
+    return true;
+  }
+
+  function packTriangles(tris) {
+    // 12 floats per vertex: pos(3), smoothNorm(3), col(4), mat(em, metal)
+    const arr = new Float32Array(tris.length * 3 * 12);
+    let o = 0;
+    for (let i = 0; i < tris.length; i++) {
+      const t = tris[i];
+      const verts = [
+        [t.ax, t.ay, t.az, t.nax, t.nay, t.naz],
+        [t.bx, t.by, t.bz, t.nbx, t.nby, t.nbz],
+        [t.cx, t.cy, t.cz, t.ncx, t.ncy, t.ncz],
+      ];
+      for (let v = 0; v < 3; v++) {
+        arr[o++] = verts[v][0]; arr[o++] = verts[v][1]; arr[o++] = verts[v][2];
+        arr[o++] = verts[v][3]; arr[o++] = verts[v][4]; arr[o++] = verts[v][5];
+        arr[o++] = t.r;         arr[o++] = t.g;         arr[o++] = t.b; arr[o++] = t.a;
+        arr[o++] = t.em;        arr[o++] = t.metal;
+      }
+    }
+    return arr;
+  }
+
+  function uploadWebGLBuffers() {
+    const staticOpaque = [];
+    glDynamicLeds = [];
+    for (let i = 0; i < opaqueTris.length; i++) {
+      const t = opaqueTris[i];
+      if (t.ledIdx >= 0) glDynamicLeds.push(t);
+      else staticOpaque.push(t);
+    }
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBufOpaque);
+    gl.bufferData(gl.ARRAY_BUFFER, packTriangles(staticOpaque), gl.STATIC_DRAW);
+    glCountOpaque = staticOpaque.length * 3;
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBufTrans);
+    gl.bufferData(gl.ARRAY_BUFFER, packTriangles(transTris), gl.STATIC_DRAW);
+    glCountTrans = transTris.length * 3;
+
+    glLedData = packTriangles(glDynamicLeds);
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBufLed);
+    gl.bufferData(gl.ARRAY_BUFFER, glLedData, gl.DYNAMIC_DRAW);
+  }
+
+  function computeLiveLedRgb(ledIdx, unlit) {
+    const state = Sim.state;
+    const col = state.ledLiveColors[ledIdx];
+    const vRail = state.liveVRail;
+    const brownout = state.powerOn && vRail < 2.7;
+    if (unlit || !state.powerOn || brownout || !col || col.a <= 0.004) {
+      return { r: 0.89, g: 0.92, b: 0.95, vis: 0, brownout };
+    }
+    let gF = 1.0, bF = 1.0;
+    if (vRail < 3.7) {
+      bF = Math.max(0.05, (vRail - 3.0) / 0.7);
+      gF = Math.max(0.15, (vRail - 2.9) / 0.8);
+    }
+    const vis = Math.min(1, Math.pow(col.a, 0.50));
+    const lr = col.r / 255;
+    const lg = (col.g * gF) / 255;
+    const lb = (col.b * bF) / 255;
+    return {
+      r: 0.89 * (1 - vis) + lr * vis,
+      g: 0.92 * (1 - vis) + lg * vis,
+      b: 0.95 * (1 - vis) + lb * vis,
+      rawR: Math.round(col.r),
+      rawG: Math.round(col.g * gF),
+      rawB: Math.round(col.b * bF),
+      vis,
+      brownout: false,
+    };
+  }
+
+  function drawWebGLBuffer(buf, count) {
+    if (!count) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const stride = 12 * 4;
+    const aPos  = gl.getAttribLocation(glProg, 'aPos');
+    const aNorm = gl.getAttribLocation(glProg, 'aNorm');
+    const aCol  = gl.getAttribLocation(glProg, 'aCol');
+    const aMat  = gl.getAttribLocation(glProg, 'aMat');
+    gl.enableVertexAttribArray(aPos);  gl.vertexAttribPointer(aPos,  3, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, stride, 3 * 4);
+    gl.enableVertexAttribArray(aCol);  gl.vertexAttribPointer(aCol,  4, gl.FLOAT, false, stride, 6 * 4);
+    gl.enableVertexAttribArray(aMat);  gl.vertexAttribPointer(aMat,  2, gl.FLOAT, false, stride, 10 * 4);
+    gl.drawArrays(gl.TRIANGLES, 0, count);
+  }
+
+  function renderWebGL(unlit) {
+    gl.viewport(0, 0, mainCanvas.width, mainCanvas.height);
+    gl.clearColor(0.015, 0.024, 0.055, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.useProgram(glProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(glProg, 'uMvp'), false, mvpMat);
+    gl.uniform3fv(gl.getUniformLocation(glProg, 'uCamPos'), camPos);
+
+    if (glDynamicLeds.length > 0 && glLedData) {
+      let o = 0;
+      for (let i = 0; i < glDynamicLeds.length; i++) {
+        const t = glDynamicLeds[i];
+        const c = computeLiveLedRgb(t.ledIdx, unlit);
+        for (let v = 0; v < 3; v++) {
+          glLedData[o + 6] = c.r;
+          glLedData[o + 7] = c.g;
+          glLedData[o + 8] = c.b;
+          glLedData[o + 10] = c.vis * 0.90;
+          o += 12;
+        }
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, glBufLed);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, glLedData);
+    }
+
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    drawWebGLBuffer(glBufOpaque, glCountOpaque);
+    drawWebGLBuffer(glBufLed, glDynamicLeds.length * 3);
+
+    if (glCountTrans > 0) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      drawWebGLBuffer(glBufTrans, glCountTrans);
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // CANVAS 2D SOFTWARE 3D FALLBACK (PBR/BLINN-PHONG LIGHTING + DEPTH SORT)
+  // -------------------------------------------------------------------------
+  function renderCanvas2D(unlit) {
+    const ctx = ctx2d;
+    const dpr = mainCanvas.width / Math.max(1, vpW);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const bg = ctx.createRadialGradient(vpW * 0.5, vpH * 0.45, 20, vpW * 0.5, vpH * 0.5, Math.max(vpW, vpH) * 0.72);
+    bg.addColorStop(0, '#0d1526');
+    bg.addColorStop(1, '#04070f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, vpW, vpH);
+
+    // Subtle 10 mm workbench floor reference grid
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.lineWidth = 1;
+    const gy = -36;
+    for (let g = -40; g <= 40; g += 10) {
+      const a = projectPoint(g, gy, -40), b = projectPoint(g, gy, 40);
+      if (a.visible && b.visible) {
+        ctx.beginPath(); ctx.moveTo(a.sx, a.sy); ctx.lineTo(b.sx, b.sy); ctx.stroke();
+      }
+      const c = projectPoint(-40, gy, g), d = projectPoint(40, gy, g);
+      if (c.visible && d.visible) {
+        ctx.beginPath(); ctx.moveTo(c.sx, c.sy); ctx.lineTo(d.sx, d.sy); ctx.stroke();
+      }
+    }
+
+    const L1 = norm3(0.48, 0.68, 0.82);
+    const L2 = norm3(-0.62, -0.32, -0.78);
+    const all = [];
+
+    const collect = (tris) => {
+      for (let i = 0; i < tris.length; i++) {
+        const t = tris[i];
+        const pa = projectPoint(t.ax, t.ay, t.az);
+        const pb = projectPoint(t.bx, t.by, t.bz);
+        const pc = projectPoint(t.cx, t.cy, t.cz);
+        if (!pa.visible || !pb.visible || !pc.visible) continue;
+        const area = (pb.sx - pa.sx) * (pc.sy - pa.sy) - (pb.sy - pa.sy) * (pc.sx - pa.sx);
+        if (t.a >= 0.99 && area > 0.1) continue;
+
+        let r = t.r, g = t.g, b = t.b, em = t.em;
+        if (t.ledIdx >= 0) {
+          const lc = computeLiveLedRgb(t.ledIdx, unlit);
+          r = lc.r; g = lc.g; b = lc.b; em = lc.vis * 0.90;
+        }
+        const mx = (t.ax + t.bx + t.cx) / 3;
+        const my = (t.ay + t.by + t.cy) / 3;
+        const mz = (t.az + t.bz + t.cz) / 3;
+        let nx = t.nx, ny = t.ny, nz = t.nz;
+        const [vx, vy, vz] = norm3(camPos[0] - mx, camPos[1] - my, camPos[2] - mz);
+        if (nx * vx + ny * vy + nz * vz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        const d1 = Math.max(0, nx * L1[0] + ny * L1[1] + nz * L1[2]);
+        const d2 = Math.max(0, nx * L2[0] + ny * L2[1] + nz * L2[2]);
+        const [hx, hy, hz] = norm3(L1[0] + vx, L1[1] + vy, L1[2] + vz);
+        const ndoth = Math.max(0, nx * hx + ny * hy + nz * hz);
+        const spec = Math.pow(ndoth, 18 + t.metal * 36) * (0.15 + t.metal * 0.55);
+        const shade = 0.28 + d1 * 0.62 + d2 * 0.38;
+        const mixEm = Math.min(1, Math.max(0, em));
+        const fr = Math.min(255, Math.round(((r * shade + spec) * (1 - mixEm) + r * 1.15 * mixEm) * 255));
+        const fg = Math.min(255, Math.round(((g * shade + spec) * (1 - mixEm) + g * 1.15 * mixEm) * 255));
+        const fb = Math.min(255, Math.round(((b * shade + spec) * (1 - mixEm) + b * 1.15 * mixEm) * 255));
+
+        all.push({
+          ax: pa.sx, ay: pa.sy, bx: pb.sx, by: pb.sy, cx: pc.sx, cy: pc.sy,
+          depth: (pa.depth + pb.depth + pc.depth) / 3 + (t.a < 0.99 ? -0.45 : 0),
+          fill: t.a < 0.99 ? `rgba(${fr},${fg},${fb},${t.a.toFixed(2)})` : `rgb(${fr},${fg},${fb})`,
+        });
+      }
+    };
+
+    collect(opaqueTris);
+    collect(transTris);
+    all.sort((u, v) => v.depth - u.depth);
+
+    for (let i = 0; i < all.length; i++) {
+      const q = all[i];
+      ctx.beginPath();
+      ctx.moveTo(q.ax, q.ay);
+      ctx.lineTo(q.bx, q.by);
+      ctx.lineTo(q.cx, q.cy);
+      ctx.closePath();
+      ctx.fillStyle = q.fill;
+      ctx.fill();
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // 2D HUD OVERLAY: BLOOM, SILKSCREEN, REAL-MM CALIPERS, SELECTION & TUTORIAL
+  // -------------------------------------------------------------------------
+  function renderHud(unlit) {
+    const ctx = hudCtx;
+    const dpr = hudCanvas.width / Math.max(1, vpW);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, vpW, vpH);
+
+    const state = Sim.state;
+    const vis = getStageVisibility();
+    const frontFacing = camPos[2] >= -4 || worldState.ghostPcb || worldState.explode > 0.12;
+    const backFacing  = camPos[2] <= 4  || worldState.ghostPcb || worldState.explode > 0.12;
+
+    // 1. Live additive LED glow halos
+    if (vis.frontLeds && frontFacing && !unlit && state.powerOn) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < ledAnchors.length; i++) {
+        const a = ledAnchors[i];
+        const lc = computeLiveLedRgb(a.idx, unlit);
+        if (lc.vis <= 0.02 || lc.brownout) continue;
+        const p = projectPoint(a.x, a.y, a.z);
+        if (!p.visible) continue;
+        const rad = Math.max(10, Math.min(110, p.scale * 5.2));
+        const g = ctx.createRadialGradient(p.sx, p.sy, 1, p.sx, p.sy, rad);
+        g.addColorStop(0, `rgba(${lc.rawR},${lc.rawG},${lc.rawB},${(lc.vis * 0.50).toFixed(3)})`);
+        g.addColorStop(0.45, `rgba(${lc.rawR},${lc.rawG},${lc.rawB},${(lc.vis * 0.20).toFixed(3)})`);
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // 2. Floating LED Indices
+    if (vis.frontLeds && state.showLedNumbers) {
+      ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let i = 0; i < ledAnchors.length; i++) {
+        const a = ledAnchors[i];
+        const p = projectPoint(a.x, a.y, frontFacing ? (a.topZ + 1.2) : (-HALF_T - 0.6));
+        if (!p.visible) continue;
+        ctx.fillStyle = frontFacing ? 'rgba(2, 6, 23, 0.72)' : 'rgba(2, 6, 23, 0.40)';
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = frontFacing ? '#f8fafc' : 'rgba(248, 250, 252, 0.55)';
+        ctx.fillText(String(a.idx), p.sx, p.sy + 0.5);
+      }
+    }
+
+    // 3. Component Silkscreen / Etched Markings when zoomed in
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (vis.backParts && backFacing) {
+      const icZ = -HALF_T - worldState.explode * 19.0 - 7.55;
+      const pIc = projectPoint((mmX(6) + mmX(9)) / 2, (mmY(9) + mmY(12)) / 2, icZ);
+      if (pIc.visible && pIc.scale > 4.2) {
+        ctx.font = `700 ${Math.min(13, Math.max(8, Math.round(pIc.scale * 1.1)))}px "JetBrains Mono", ui-monospace, monospace`;
+        ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
+        ctx.fillText('ATtiny85', pIc.sx, pIc.sy - 4);
+        if (pIc.scale > 8.5) {
+          ctx.font = '600 8px "JetBrains Mono", ui-monospace, monospace';
+          ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+          ctx.fillText('20PU · DIP-8', pIc.sx, pIc.sy + 8);
+        }
+      }
+      if (vis.holders && state.powerSource !== 'usb_lipo') {
+        const hz = -HALF_T - 2.80 - worldState.explode * 29.0 - 4.75;
+        [mmY(3.8), mmY(17.4)].forEach(cy => {
+          const pc = projectPoint(0, cy + 4.0, hz);
+          if (pc.visible && pc.scale > 4.5) {
+            ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+            ctx.fillText('+ CR2032 3V', pc.sx, pc.sy);
+          }
+        });
+      }
+    }
+
+    // 4. Precision Real-mm Caliper & Clearance Overlay
+    if (state.layers.clearance) {
+      const drawCaliper = (p1, p2, label, color, offsetX = 0, offsetY = 0) => {
+        const a = projectPoint(p1[0], p1[1], p1[2]);
+        const b = projectPoint(p2[0], p2[1], p2[2]);
+        if (!a.visible || !b.visible) return;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.stroke();
+        const mx = (a.sx + b.sx) / 2 + offsetX;
+        const my = (a.sy + b.sy) / 2 + offsetY;
+        ctx.font = '700 9px "JetBrains Mono", ui-monospace, monospace';
+        const tw = Math.max(36, ctx.measureText(label).width + 8);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+        ctx.fillRect(mx - tw / 2, my - 7.5, tw, 15);
+        ctx.strokeRect(mx - tw / 2, my - 7.5, tw, 15);
+        ctx.fillStyle = color;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, mx, my + 0.5);
+        ctx.restore();
+      };
+
+      // Board outer dimensions (40.00 x 60.00 x 1.60 mm)
+      drawCaliper([-20, 31.8, 0], [20, 31.8, 0], '40.00 mm', '#94a3b8');
+      drawCaliper([-22.2, -30, 0], [-22.2, 30, 0], '60.00 mm', '#94a3b8');
+
+      // LED-to-LED center distances + +3.00 mm standoff gauge
+      if (vis.frontLeds && ledAnchors.length > 1) {
+        const n = ledAnchors.length;
+        for (let i = 0; i < n; i++) {
+          const a = ledAnchors[i], b = ledAnchors[(i + 1) % n];
+          drawCaliper([a.x, a.y, a.baseZ + 1.0], [b.x, b.y, b.baseZ + 1.0], `${Sim.ledSpacingMm(a.led, b.led).toFixed(2)} mm`, '#34d399');
+        }
+        const l0 = ledAnchors[0];
+        drawCaliper([l0.x + 3.6, l0.y, HALF_T], [l0.x + 3.6, l0.y, l0.baseZ], '+3.00 mm', '#38bdf8', 26, 0);
+        drawCaliper([l0.x - 3.6, l0.y, l0.baseZ], [l0.x - 3.6, l0.y, l0.topZ], '8.70 mm LED', '#f472b6', -32, 0);
+      }
+
+      // 11.50 mm open center socket bay caliper on Back
+      if (backFacing) {
+        drawCaliper([-14, mmY(8.2), -HALF_T - 2.5], [-14, mmY(12.7), -HALF_T - 2.5], '11.50 mm Bay', '#fbbf24', -34, 0);
+      }
+    }
+
+    // 5. Selection / Hover 3D Pin Ring + Coordinate Badges
+    const activeItem = Sim.state.pinnedItem || (worldState.hoveredHit ? worldState.hoveredHit.item : null);
+    if (activeItem) {
+      const drawBadge = (px, py, txt, stroke) => {
+        ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
+        const tw = Math.max(30, ctx.measureText(txt).width + 10);
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(px - tw / 2, py - 8, tw, 16);
+        ctx.strokeRect(px - tw / 2, py - 8, tw, 16);
+        ctx.fillStyle = stroke;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(txt, px, py + 0.5);
+      };
+
+      if (activeItem.idx !== undefined) {
+        const colMap = { DIN: '#f59e0b', VDD: '#ef4444', GND: '#38bdf8', DOUT: '#fbbf24' };
+        Object.entries(activeItem.pins).forEach(([pName, [c, r]]) => {
+          const p = projectPoint(mmX(c), mmY(r), HALF_T + 0.4);
+          if (!p.visible) return;
+          ctx.strokeStyle = colMap[pName];
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, Math.max(6, p.scale * 1.1), 0, Math.PI * 2);
+          ctx.stroke();
+          drawBadge(p.sx, p.sy - 15, `${pName} ${Sim.fmtCoord(c, r)}`, colMap[pName]);
+        });
+      } else if (activeItem.pins) {
+        const colMap = { red: '#ef4444', sky: '#38bdf8', amber: '#f59e0b', purple: '#c084fc', slate: '#94a3b8' };
+        const zSide = activeItem.side === 'back' ? (-HALF_T - 0.5) : (HALF_T + 0.5);
+        activeItem.pins.forEach(pin => {
+          const p = projectPoint(mmX(pin.coord[0]), mmY(pin.coord[1]), zSide);
+          if (!p.visible) return;
+          ctx.strokeStyle = colMap[pin.color] || '#22d3ee';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.sx, p.sy, Math.max(5.5, p.scale * 1.0), 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+    }
+
+    // 5b. Active Hovered / Pinned Physical 30 AWG Wire Highlight + Endpoint Callouts
+    const activeWire = worldState.pinnedWire || worldState.hoveredWire;
+    if (activeWire && activeWire.pts3.length >= 2) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Outer bright halo along the exact 3D wire curve
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < activeWire.pts3.length; i++) {
+        const pt = activeWire.pts3[i];
+        const p = projectPoint(pt[0], pt[1], pt[2]);
+        if (!p.visible) continue;
+        if (!started) { ctx.moveTo(p.sx, p.sy); started = true; }
+        else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.stroke();
+
+      ctx.strokeStyle = activeWire.colorHex;
+      ctx.lineWidth = 2.8;
+      ctx.stroke();
+
+      // Start & End Pad endpoint rings + labels
+      const p0 = activeWire.pts3[0];
+      const p1 = activeWire.pts3[activeWire.pts3.length - 1];
+      [[p0, activeWire.fromLabel, -16], [p1, activeWire.toLabel, 18]].forEach(([pt, lbl, dy]) => {
+        const pr = projectPoint(pt[0], pt[1], pt[2]);
+        if (!pr.visible) return;
+        ctx.fillStyle = '#020617';
+        ctx.strokeStyle = activeWire.colorHex;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(pr.sx, pr.sy, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '700 9.5px "JetBrains Mono", ui-monospace, monospace';
+        const tw = Math.max(46, ctx.measureText(lbl).width + 10);
+        const bx = Math.max(4, Math.min(vpW - tw - 4, pr.sx - tw / 2));
+        const by = Math.max(28, Math.min(vpH - 22, pr.sy + dy - 8));
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.94)';
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(bx, by, tw, 16);
+        ctx.strokeRect(bx, by, tw, 16);
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl, bx + tw / 2, by + 8.5);
+      });
+      ctx.restore();
+    }
+
+    // 6. Build Guide Tutorial 3D Target Pad Rings + Labels
+    if (Sim.state.tutorialMode && typeof Sim.getActiveTutorialHighlightPins === 'function') {
+      const pins = Sim.getActiveTutorialHighlightPins();
+      const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.16;
+      const zPad = Math.cos(worldState.yaw) >= 0 ? (HALF_T + 0.35) : (-HALF_T - 0.35);
+      pins.forEach(pin => {
+        const p = projectPoint(mmX(pin.coord[0]), mmY(pin.coord[1]), zPad);
+        if (!p.visible) return;
+        const col = pin.hex || '#22d3ee';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, Math.max(7, p.scale * 1.25) * pulse, 0, Math.PI * 2);
+        ctx.stroke();
+        if (pin.label && pins.length <= 12) {
+          ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';
+          const tw = Math.max(28, ctx.measureText(pin.label).width + 8);
+          const bx = Math.max(4, Math.min(vpW - tw - 4, p.sx - tw / 2));
+          const by = Math.max(28, Math.min(vpH - 22, p.sy - 20));
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+          ctx.lineWidth = 1.1;
+          ctx.fillRect(bx, by, tw, 14);
+          ctx.strokeRect(bx, by, tw, 14);
+          ctx.fillStyle = col;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(pin.label, bx + tw / 2, by + 7.5);
+        }
+      });
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // HIT TESTING & INTERACTIVE CAMERA CONTROLS
+  // -------------------------------------------------------------------------
+  function pickHitTarget(clientX, clientY) {
+    const rect = mainCanvas.getBoundingClientRect();
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
+    let best = null;
+    let bestDepth = Infinity;
+    for (let i = 0; i < hitTargets.length; i++) {
+      const h = hitTargets[i];
+      const p = projectPoint(h.x, h.y, h.z);
+      if (!p.visible) continue;
+      const radPx = Math.max(12, Math.min(54, h.r * p.scale));
+      const d = Math.hypot(mx - p.sx, my - p.sy);
+      if (d <= radPx && p.depth < bestDepth) {
+        bestDepth = p.depth;
+        best = h;
+      }
+    }
+    return best;
+  }
+
+  function pickWireTarget(clientX, clientY) {
+    if (!wireTargets.length || camPos[2] > 18 && !worldState.ghostPcb && worldState.explode < 0.1) return null;
+    const rect = mainCanvas.getBoundingClientRect();
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
+    let best = null;
+    let bestDist = 9.0; // within 9 px of a wire curve
+    for (let i = 0; i < wireTargets.length; i++) {
+      const w = wireTargets[i];
+      for (let k = 0; k < w.pts3.length - 1; k++) {
+        const pa = projectPoint(w.pts3[k][0], w.pts3[k][1], w.pts3[k][2]);
+        const pb = projectPoint(w.pts3[k + 1][0], w.pts3[k + 1][1], w.pts3[k + 1][2]);
+        if (!pa.visible || !pb.visible) continue;
+        const d = distPointToSeg2D(mx, my, pa.sx, pa.sy, pb.sx, pb.sy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = w;
+        }
+      }
+    }
+    return best;
+  }
+
+  function updateWireReadout(wire) {
+    const el = document.getElementById('world3dWireReadout');
+    if (!el) return;
+    if (!wire) {
+      el.textContent = '30AWG: Red=VCC · Black=GND · Yellow=DATA · White=6V · Purple=MODE · Blue=COLOR · Green=Series';
+      return;
+    }
+    el.textContent = `${wire.colorName} (${wire.net}): ${wire.fromLabel} → ${wire.toLabel} · ~${wire.lengthMm.toFixed(1)} mm`;
+  }
+
+  function setPreset(name) {
+    const pr = CAM_PRESETS[name] || CAM_PRESETS.iso;
+    worldState.activePreset = name;
+    worldState.goalYaw = pr.yaw;
+    worldState.goalPitch = pr.pitch;
+    worldState.goalDist = pr.dist;
+    worldState.goalTx = pr.tx;
+    worldState.goalTy = pr.ty;
+    worldState.goalTz = pr.tz;
+    if (name === 'wires') {
+      // Automatically hide CR2032 holders so all back wiring is 100% unobstructed!
+      const cb = document.getElementById('toggleWorldHolders');
+      if (cb && cb.checked) {
+        cb.checked = false;
+        worldState.showHolders = false;
+        worldState.sceneDirty = true;
+      }
+    }
+    document.querySelectorAll('.world-cam-btn').forEach(b => {
+      const act = b.dataset.cam === name;
+      b.className = act
+        ? 'world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 transition'
+        : 'world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition';
+    });
+  }
+
+  function resizeCanvases() {
+    if (!mainCanvas || !hudCanvas) return;
+    const wrap = document.getElementById('world3dViewport');
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    vpW = Math.round(rect.width);
+    vpH = Math.round(rect.height);
+    mainCanvas.width = Math.round(vpW * dpr);
+    mainCanvas.height = Math.round(vpH * dpr);
+    hudCanvas.width = Math.round(vpW * dpr);
+    hudCanvas.height = Math.round(vpH * dpr);
+  }
+
+  function initWorld3D() {
+    if (worldState.initialized) return;
+    mainCanvas = document.getElementById('world3dCanvas');
+    hudCanvas  = document.getElementById('world3dHud');
+    if (!mainCanvas || !hudCanvas) return;
+
+    hudCtx = hudCanvas.getContext('2d');
+    if (initWebGL(mainCanvas)) {
+      worldState.backend = 'webgl';
+      document.getElementById('world3dEngineBadge').textContent = '3D World · WebGL · 0.01 mm CAD';
+    } else {
+      worldState.backend = 'canvas2d';
+      ctx2d = mainCanvas.getContext('2d');
+      document.getElementById('world3dEngineBadge').textContent = '3D World · 0.01 mm CAD';
+    }
+
+    mainCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    mainCanvas.addEventListener('pointerdown', (e) => {
+      mainCanvas.setPointerCapture(e.pointerId);
+      worldState.dragging = true;
+      worldState.dragMoved = false;
+      worldState.dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      worldState.lastX = e.clientX;
+      worldState.lastY = e.clientY;
+    });
+
+    mainCanvas.addEventListener('pointermove', (e) => {
+      if (worldState.dragging) {
+        const dx = e.clientX - worldState.lastX;
+        const dy = e.clientY - worldState.lastY;
+        if (Math.hypot(dx, dy) > 3) worldState.dragMoved = true;
+        worldState.lastX = e.clientX;
+        worldState.lastY = e.clientY;
+
+        if (worldState.dragMode === 'orbit') {
+          worldState.goalYaw -= dx * 0.0085;
+          worldState.goalPitch = Math.max(-1.48, Math.min(1.48, worldState.goalPitch + dy * 0.0085));
+          worldState.yaw = worldState.goalYaw;
+          worldState.pitch = worldState.goalPitch;
+        } else {
+          const panScale = worldState.dist * 0.0015;
+          const cy = Math.cos(worldState.yaw), sy = Math.sin(worldState.yaw);
+          worldState.goalTx -= dx * panScale * cy;
+          worldState.goalTz += dx * panScale * sy;
+          worldState.goalTy += dy * panScale;
+          worldState.goalTx = Math.max(-30, Math.min(30, worldState.goalTx));
+          worldState.goalTy = Math.max(-38, Math.min(44, worldState.goalTy));
+          worldState.goalTz = Math.max(-30, Math.min(30, worldState.goalTz));
+          worldState.targetX = worldState.goalTx;
+          worldState.targetY = worldState.goalTy;
+          worldState.targetZ = worldState.goalTz;
+        }
+        Sim.hideHoverTooltip();
+        return;
+      }
+
+      const hit = pickHitTarget(e.clientX, e.clientY);
+      const wHit = hit ? null : pickWireTarget(e.clientX, e.clientY);
+      worldState.hoveredHit = hit;
+      worldState.hoveredWire = wHit;
+      mainCanvas.style.cursor = (hit || wHit) ? 'pointer' : 'grab';
+      if (hit) {
+        Sim.showHoverTooltip(hit.item, e);
+        document.getElementById('coordReadout').textContent = hit.item.label || hit.item.name;
+        if (!Sim.state.pinnedItem) {
+          Sim.updateInspectorPanel(hit.item, false);
+        }
+        updateWireReadout(worldState.pinnedWire);
+      } else if (wHit) {
+        Sim.hideHoverTooltip();
+        document.getElementById('coordReadout').textContent = `${wHit.colorName} (${wHit.net}): ${wHit.fromLabel} → ${wHit.toLabel}`;
+        updateWireReadout(wHit);
+      } else {
+        Sim.hideHoverTooltip();
+        updateWireReadout(worldState.pinnedWire);
+      }
+    });
+
+    mainCanvas.addEventListener('pointerup', (e) => {
+      const wasMoved = worldState.dragMoved;
+      worldState.dragging = false;
+      try { mainCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      if (wasMoved) return;
+
+      const hit = pickHitTarget(e.clientX, e.clientY);
+      if (!hit) {
+        const wHit = pickWireTarget(e.clientX, e.clientY);
+        if (wHit) {
+          worldState.pinnedWire = worldState.pinnedWire === wHit ? null : wHit;
+          updateWireReadout(worldState.pinnedWire);
+          return;
+        }
+        worldState.pinnedWire = null;
+        updateWireReadout(null);
+        if (Sim.state.pinnedItem) {
+          Sim.state.pinnedItem = null;
+          document.getElementById('btnClearPin').classList.add('hidden');
+        }
+        return;
+      }
+      worldState.pinnedWire = null;
+      updateWireReadout(null);
+      if (hit.action === 'modeButton') {
+        Sim.cyclePattern();
+        Sim.showToast(`MODE → ${Sim.formatPatternName(Sim.state.pattern)}`);
+      } else if (hit.action === 'colorButton') {
+        Sim.cycleColor();
+        Sim.showToast(`COLOR → ${Sim.ALL_CYCLE_COLORS[Sim.state.colorIdx].name}`);
+      } else if (hit.action === 'powerSwitch') {
+        Sim.togglePower();
+      } else if (hit.action === 'led' && typeof Sim.onBoardLedClick === 'function' && Sim.onBoardLedClick(hit.item)) {
+        return;
+      } else {
+        Sim.state.pinnedItem = hit.item;
+        Sim.updateInspectorPanel(hit.item, true);
+      }
+    });
+
+    mainCanvas.addEventListener('pointerleave', () => {
+      worldState.hoveredHit = null;
+      worldState.hoveredWire = null;
+      Sim.hideHoverTooltip();
+      updateWireReadout(worldState.pinnedWire);
+    });
+
+    // Extreme macro zoom down to 10 mm distance (~12.4x magnification!)
+    mainCanvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.12 : 0.89;
+      worldState.goalDist = Math.max(10, Math.min(180, worldState.goalDist * factor));
+    }, { passive: false });
+
+    document.querySelectorAll('.world-cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => setPreset(btn.dataset.cam));
+    });
+    document.getElementById('btnWorldZoomIn').addEventListener('click', () => {
+      worldState.goalDist = Math.max(10, worldState.goalDist * 0.76);
+    });
+    document.getElementById('btnWorldZoomOut').addEventListener('click', () => {
+      worldState.goalDist = Math.min(180, worldState.goalDist * 1.28);
+    });
+    document.getElementById('btnWorldReset').addEventListener('click', () => {
+      worldState.explode = 0;
+      document.getElementById('sliderWorldExplode').value = '0';
+      document.getElementById('valWorldExplode').textContent = '0%';
+      worldState.autoSpin = false;
+      document.getElementById('toggleWorldSpin').checked = false;
+      setPreset('iso');
+      worldState.sceneDirty = true;
+    });
+    document.getElementById('sliderWorldExplode').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      worldState.explode = v / 100;
+      document.getElementById('valWorldExplode').textContent = `${v}%`;
+      worldState.sceneDirty = true;
+    });
+    document.getElementById('toggleWorldHolders').addEventListener('change', (e) => {
+      worldState.showHolders = e.target.checked;
+      worldState.sceneDirty = true;
+    });
+    document.getElementById('toggleWorldArmor').addEventListener('change', (e) => {
+      worldState.showArmor = e.target.checked;
+      worldState.sceneDirty = true;
+    });
+    document.getElementById('toggleWorldGhostPcb').addEventListener('change', (e) => {
+      worldState.ghostPcb = e.target.checked;
+      worldState.sceneDirty = true;
+    });
+    document.getElementById('toggleWorldSpin').addEventListener('change', (e) => {
+      worldState.autoSpin = e.target.checked;
+    });
+
+    window.addEventListener('resize', () => {
+      if (worldState.active) resizeCanvases();
+    });
+    if (typeof ResizeObserver === 'function') {
+      const wrap = document.getElementById('world3dViewport');
+      if (wrap) {
+        new ResizeObserver(() => {
+          if (worldState.active) resizeCanvases();
+        }).observe(wrap);
+      }
+    }
+
+    worldState.initialized = true;
+    resizeCanvases();
+    rebuildScene();
+  }
+
+  function setWorldActive(active) {
+    worldState.active = active;
+    const wrap2d = document.getElementById('stage2dWrap');
+    const wrap3d = document.getElementById('world3dStage');
+    if (wrap2d) wrap2d.classList.toggle('hidden', active);
+    if (wrap3d) {
+      wrap3d.classList.toggle('hidden', !active);
+      wrap3d.classList.toggle('flex', active);
+    }
+    if (active) {
+      initWorld3D();
+      resizeCanvases();
+      worldState.sceneDirty = true;
+      renderWorldFrame();
+    }
+  }
+
+  function markWorldDirty() {
+    worldState.sceneDirty = true;
+  }
+
+  function renderWorldFrame() {
+    if (!worldState.active || !worldState.initialized) return;
+    if (vpW < 10 || vpH < 10) resizeCanvases();
+
+    if (worldState.autoSpin && !worldState.dragging) {
+      worldState.goalYaw += 0.008;
+    }
+
+    const ease = 0.16;
+    worldState.yaw     += (worldState.goalYaw - worldState.yaw) * ease;
+    worldState.pitch   += (worldState.goalPitch - worldState.pitch) * ease;
+    worldState.dist    += (worldState.goalDist - worldState.dist) * ease;
+    worldState.targetX += (worldState.goalTx - worldState.targetX) * ease;
+    worldState.targetY += (worldState.goalTy - worldState.targetY) * ease;
+    worldState.targetZ += (worldState.goalTz - worldState.targetZ) * ease;
+
+    const zoomEl = document.getElementById('world3dZoomReadout');
+    if (zoomEl) zoomEl.textContent = `Zoom: ${(124 / worldState.dist).toFixed(1)}×`;
+
+    if (worldState.sceneDirty) {
+      rebuildScene();
+    }
+    updateCameraMatrices();
+
+    const unlit = getStageVisibility().unlitLeds;
+    if (gl) {
+      renderWebGL(unlit);
+    } else if (ctx2d) {
+      renderCanvas2D(unlit);
+    }
+    renderHud(unlit);
+  }
+
+  Object.assign(Sim, {
+    WORLD_SPECS: SPECS,
+    worldState,
+    setWorldActive,
+    setWorldCameraPreset: setPreset,
+    markWorldDirty,
+    renderWorldFrame,
+  });
+})(window.HeartSim = window.HeartSim || {});

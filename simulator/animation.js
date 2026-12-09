@@ -110,6 +110,9 @@
     smoothedVRail    = smoothedVRail * 0.85 + instantVRail * 0.15;
 
     applyLedVisuals();
+    if (typeof Sim.renderWorldFrame === 'function') {
+      Sim.renderWorldFrame();
+    }
 
     if (ts - lastMeterUpdate > 95) {
       lastMeterUpdate = ts;
@@ -125,7 +128,7 @@
     const state = Sim.state;
     const isXray = state.viewMode === 'xray';
     const vRail = state.liveVRail;
-    const unlitForPlacement = state.tutorialMode && document.body.classList.contains('tutorial-stage-leds');
+    const unlitForPlacement = state.tutorialMode && ((state.tutorialStepId || 1) < 20);
 
     const brownout = state.powerOn && vRail < 2.7;
     let gFactor = 1.0;

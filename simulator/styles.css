@@ -66,81 +66,55 @@ select option {
   color: #f1f5f9;
 }
 
-/* ===== TUTORIAL MODE PANEL ===== */
+/* ===== BUILD STUDIO / TUTORIAL PANEL ===== */
 #tutorialPanel {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  z-index: 45;
-  background: rgba(10, 14, 23, 0.97);
-  border-top: 1.5px solid rgba(255, 15, 115, 0.45);
-  box-shadow: 0 -16px 40px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(16px);
-  transform: translateY(100%);
-  visibility: hidden;
-  pointer-events: none;
-  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.25s;
-  max-height: 46vh;
-  display: flex;
-  flex-direction: column;
-}
-#tutorialPanel.tut-open {
-  transform: translateY(0);
-  visibility: visible;
-  pointer-events: auto;
-}
-#tutorialPanel.tut-minimized {
-  max-height: none;
-  bottom: auto;
-}
-#tutorialPanel.tut-minimized #tutPanel-body {
   display: none;
-}
-#tutPanel-body {
-  overflow-y: auto;
-  flex: 1 1 auto;
+  flex-direction: column;
+  background: rgba(15, 20, 32, 0.98);
+  border: 1px solid rgba(236, 72, 153, 0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(16px);
+  overflow: hidden;
 }
 
-/* Desktop side-by-side Build Guide: docks cleanly into the right column so 100% of the perfboard stays visible on the left! */
-@media (min-width: 1024px) {
+/* Mobile & Tablet (<1024px): fixed bottom sheet */
+@media (max-width: 1023px) {
   #tutorialPanel {
-    top: 84px;
-    right: max(16px, calc((100vw - 1400px) / 2 + 24px));
-    bottom: 16px;
-    left: auto;
-    width: min(552px, calc(41.666667vw - 26px));
-    max-height: calc(100vh - 100px);
-    border: 1.5px solid rgba(255, 15, 115, 0.45);
-    border-radius: 1rem;
-    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-    transform: translateX(calc(100% + 48px));
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    border-radius: 1rem 1rem 0 0;
+    border-bottom: none;
+    max-height: 52vh;
   }
   #tutorialPanel.tut-open {
-    transform: translateX(0);
+    display: flex;
   }
   #tutorialPanel.tut-minimized {
-    bottom: auto;
     max-height: none;
   }
-  #tutorialPanel #tutPanel-body {
-    grid-template-columns: 1fr;
-    gap: 0.75rem;
+  #tutorialPanel.tut-minimized #tutPanel-body,
+  #tutorialPanel.tut-minimized .tut-footer {
+    display: none;
   }
-  #tutorialPanel #tutPanel-body > div {
-    grid-column: span 1 / span 1;
+}
+
+/* Desktop (>=1024px): True native 2-column Build Studio — ZERO board shrinking, ZERO ghost overlap! */
+@media (min-width: 1024px) {
+  .tut-mobile-only {
+    display: none !important;
   }
-  body.tutorial-active:not(.tutorial-minimized) main > aside {
-    opacity: 0.08;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
+  body.tutorial-active main > aside {
+    display: none !important;
   }
-  body.tutorial-active #perfboardSvg {
-    max-height: max(440px, calc(100vh - 305px));
-    width: auto;
-    max-width: 100%;
-    margin-left: auto;
-    margin-right: auto;
+  body.tutorial-active #tutorialPanel.tut-open {
+    display: flex;
+    position: sticky;
+    top: 84px;
+    max-height: calc(100vh - 102px);
+    border-radius: 1rem;
   }
   body.tutorial-active #toastBox {
     right: auto;
@@ -148,19 +122,24 @@ select option {
   }
 }
 
+#tutPanel-body {
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
 @keyframes tutHighlightPulse {
   0%, 100% { stroke-opacity: 1; transform: scale(1); }
-  50% { stroke-opacity: 0.35; transform: scale(1.18); }
+  50% { stroke-opacity: 0.4; transform: scale(1.14); }
 }
 .tut-hole-ring {
   fill: none;
-  animation: tutHighlightPulse 1.05s ease-in-out infinite;
+  animation: tutHighlightPulse 1.15s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
 }
 .tut-hole-label {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 7.5px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 8.6px;
   font-weight: 700;
   text-anchor: middle;
   pointer-events: none;
@@ -169,19 +148,36 @@ select option {
 #tutorialPanel .tut-step-instr a,
 #tutorialPanel .tut-step-instr code {
   color: #f8fafc;
-  font-family: 'JetBrains Mono', monospace;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 3px;
-  padding: 0 4px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 4px;
+  padding: 0 5px;
 }
 
+.tut-check-item {
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgb(30 41 59);
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.tut-check-item:hover {
+  border-color: rgba(236, 72, 153, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+}
+.tut-check-item:has(input:checked) {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(6, 78, 59, 0.18);
+}
 .tut-check-item:has(input:checked) span {
   text-decoration: line-through;
-  opacity: 0.5;
+  opacity: 0.62;
+  color: #a7f3d0;
 }
 
 /* Stage-aware layer visibility during Build / Tutorial mode */
-/* Steps 1-2: Blank perfboard orientation */
 body.tutorial-active.tutorial-stage-blank #layerTracesBack,
 body.tutorial-active.tutorial-stage-blank #layerBackPowerStage,
 body.tutorial-active.tutorial-stage-blank #layerBackComponents,
@@ -191,7 +187,6 @@ body.tutorial-active.tutorial-stage-blank #layerLedGlows {
   pointer-events: none;
 }
 
-/* Steps 3-7: Back-mounted socket & passives (no traces or battery holders yet) */
 body.tutorial-active.tutorial-stage-back-parts #layerTracesBack,
 body.tutorial-active.tutorial-stage-back-parts #layerBackPowerStage,
 body.tutorial-active.tutorial-stage-back-parts #layerComponentsFront,
@@ -200,10 +195,9 @@ body.tutorial-active.tutorial-stage-back-parts #layerLedGlows {
   pointer-events: none;
 }
 body.tutorial-active.tutorial-stage-back-parts #layerBackComponents {
-  opacity: 0.92;
+  opacity: 1;
 }
 
-/* Step 8: Clean front inspect — 16 back-part solder dots clearly visible, no front LEDs/buttons yet */
 body.tutorial-active.tutorial-stage-front-dots #layerTracesBack,
 body.tutorial-active.tutorial-stage-front-dots #layerBackPowerStage,
 body.tutorial-active.tutorial-stage-front-dots #layerComponentsFront,
@@ -215,7 +209,6 @@ body.tutorial-active.tutorial-stage-front-dots #layerBackComponents {
   opacity: 1;
 }
 
-/* Steps 9-11: Front bottom controls only (MODE, PWR, COLOR — LEDs not placed yet) */
 body.tutorial-active.tutorial-stage-front-controls #layerTracesBack,
 body.tutorial-active.tutorial-stage-front-controls #layerBackPowerStage,
 body.tutorial-active.tutorial-stage-front-controls #layerLedGlows,
@@ -224,13 +217,12 @@ body.tutorial-active.tutorial-stage-front-controls .front-led-group {
   pointer-events: none;
 }
 body.tutorial-active.tutorial-stage-front-controls #layerBackComponents {
-  opacity: 0.55;
+  opacity: 0.6;
 }
 body.tutorial-active.tutorial-stage-front-controls #layerComponentsFront {
   opacity: 1;
 }
 
-/* Step 12: Placing Front LEDs (unlit crisp domes so pin holes & indices stay readable) */
 body.tutorial-active.tutorial-stage-leds #layerTracesBack,
 body.tutorial-active.tutorial-stage-leds #layerBackPowerStage,
 body.tutorial-active.tutorial-stage-leds #layerLedGlows {
@@ -238,13 +230,12 @@ body.tutorial-active.tutorial-stage-leds #layerLedGlows {
   pointer-events: none;
 }
 body.tutorial-active.tutorial-stage-leds #layerBackComponents {
-  opacity: 0.35;
+  opacity: 0.4;
 }
 body.tutorial-active.tutorial-stage-leds #layerComponentsFront {
-  opacity: 0.92;
+  opacity: 1;
 }
 
-/* Steps 13-16: Back wiring (active wire net bright, back parts clear, battery holders hidden) */
 body.tutorial-active.tutorial-wire-step #layerBackPowerStage,
 body.tutorial-active.tutorial-wire-step #layerLedGlows {
   opacity: 0;
@@ -254,34 +245,31 @@ body.tutorial-active.tutorial-wire-step #layerTracesBack {
   opacity: 1 !important;
 }
 body.tutorial-active.tutorial-wire-step #layerBackComponents {
-  opacity: 0.58;
+  opacity: 0.72;
 }
 
-/* Steps 17-18: Multimeter check & insert ATtiny85 (full back traces + parts, no holders yet) */
 body.tutorial-active.tutorial-stage-back-full #layerBackPowerStage,
 body.tutorial-active.tutorial-stage-back-full #layerLedGlows {
   opacity: 0;
   pointer-events: none;
 }
 body.tutorial-active.tutorial-stage-back-full #layerTracesBack {
-  opacity: 0.65;
+  opacity: 0.78;
 }
 body.tutorial-active.tutorial-stage-back-full #layerBackComponents {
-  opacity: 0.95;
+  opacity: 1;
 }
 
-/* Step 19: Split Kapton insulation (show Kapton + holders softly, keep center socket crisp) */
 body.tutorial-active.tutorial-stage-kapton #layerBackPowerStage {
-  opacity: 0.92;
+  opacity: 0.94;
 }
 body.tutorial-active.tutorial-stage-kapton #layerTracesBack {
-  opacity: 0.45;
+  opacity: 0.52;
 }
 body.tutorial-active.tutorial-stage-kapton #layerBackComponents {
-  opacity: 0.95;
+  opacity: 1;
 }
 
-/* Step 20: Completed glowing keychain */
 body.tutorial-active.tutorial-complete-step #layerComponentsFront,
 body.tutorial-active.tutorial-complete-step #layerLedGlows,
 body.tutorial-active.tutorial-complete-step #layerBackPowerStage,
@@ -292,4 +280,28 @@ body.tutorial-active.tutorial-complete-step #layerBackComponents {
 body.tutorial-active #layerSelectionHighlights,
 body.tutorial-active #layerTutorialHighlights {
   opacity: 1 !important;
+}
+
+/* ===== 3D WORLD MODE STAGE ===== */
+.world3d-viewport {
+  height: 580px;
+  touch-action: none;
+  background: radial-gradient(circle at 50% 45%, #0d1526 0%, #04070f 75%);
+}
+.world3d-viewport canvas {
+  cursor: grab;
+}
+.world3d-viewport canvas:active {
+  cursor: grabbing;
+}
+.world3d-badge-tl {
+  top: 10px;
+  left: 10px;
+}
+.world3d-hint-bl {
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
+  width: fit-content;
+  max-width: calc(100% - 20px);
 }

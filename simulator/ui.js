@@ -160,10 +160,23 @@
     Sim.state.viewMode = view;
     document.querySelectorAll('.view-btn').forEach(b => {
       const act = b.dataset.view === view;
+      const isWorldBtn = b.dataset.view === 'world';
       b.className = act
-        ? 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm'
-        : 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800';
+        ? (isWorldBtn
+            ? 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-cyan-600 text-white shadow-sm'
+            : 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm')
+        : (isWorldBtn
+            ? 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-cyan-300 hover:text-white hover:bg-slate-800'
+            : 'view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800');
     });
+    const zoomBar = document.getElementById('stage2dZoomBar');
+    if (zoomBar) zoomBar.classList.toggle('hidden', view === 'world');
+    if (typeof Sim.setWorldActive === 'function') {
+      Sim.setWorldActive(view === 'world');
+    }
+    if (typeof Sim.syncTutorial3dBtn === 'function') {
+      Sim.syncTutorial3dBtn();
+    }
     Sim.renderBoard();
   }
 
@@ -216,6 +229,19 @@
         showToast(state.density === 12 ? '12-LED Max Safe Layout (2× CR2032)' : '10-LED Beginner Eco Layout');
       });
     });
+
+    // 2D Board Zoom controls (crisp infinite-resolution vector SVG zoom!)
+    let zoom2dPct = 100;
+    const apply2dZoom = (pct) => {
+      zoom2dPct = Math.max(100, Math.min(240, pct));
+      const svg = document.getElementById('perfboardSvg');
+      const valEl = document.getElementById('val2dZoom');
+      if (svg) svg.style.width = `${zoom2dPct}%`;
+      if (valEl) valEl.textContent = `${zoom2dPct}%`;
+    };
+    document.getElementById('btn2dZoomIn').addEventListener('click', () => apply2dZoom(zoom2dPct + 30));
+    document.getElementById('btn2dZoomOut').addEventListener('click', () => apply2dZoom(zoom2dPct - 30));
+    document.getElementById('btn2dZoomReset').addEventListener('click', () => apply2dZoom(100));
 
     document.querySelectorAll('.view-btn').forEach(btn => {
       btn.addEventListener('click', () => setViewMode(btn.dataset.view));

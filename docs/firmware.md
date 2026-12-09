@@ -22,10 +22,10 @@ You can also customize the LED count (`12` or `10`), color order (`NEO_RGB` or `
 `WS2812D-F5` through-hole batches from different suppliers can differ in both **physical pinout** and **color byte order** (`NEO_RGB` vs `NEO_GRB`).
 
 1. Wire **1 LED** to an `Arduino Uno R3` `5 V` supply on a solderless breadboard (`Uno D6 -> 330 Ohm -> DIN`, `0.1 uF` across `5 V–GND`).
-2. Standard Worldsemi `WS2812D-F5` looking at the flat rim with leads down is left-to-right `DOUT | VDD | GND | DIN` (verify against your batch datasheet/photo).
+2. **Verified Leg Order (legs down, LONGEST leg on right-middle):** left-to-right is `DIN (short) | GND (2nd long) | VDD +5V (LONGEST) | DOUT (short)`.
 3. Command `strip.Color(255, 0, 0)`:
-   - Lights **Red** -> use `NEO_RGB` (default in `heart_keychain_12led.ino`).
-   - Lights **Green** -> switch to `NEO_GRB`.
+   - Lights **Red** with `NEO_GRB` -> **verified default** in `heart_keychain_12led.ino` and the Simulator Sketch tab.
+   - Lights **Green** -> switch to `NEO_RGB`.
 
 ---
 

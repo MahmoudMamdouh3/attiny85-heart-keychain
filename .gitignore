@@ -23,3 +23,6 @@ build/
 *.lst
 *.map
 *.sym
+
+# Local bench drafts & photos
+Drafts/

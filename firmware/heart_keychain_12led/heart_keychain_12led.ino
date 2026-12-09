@@ -16,7 +16,7 @@
 #define NUM_LEDS      12   // LED 0 = Tip, LED 6 = Dip, mirror(i) = 12 - i
 
 // Verify on breadboard first: 5mm WS2812D-F5/PL9823 = NEO_RGB; clones = NEO_GRB
-Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN, NEO_RGB + NEO_KHZ800);
+Adafruit_NeoPixel strip(NUM_LEDS, DATA_PIN, NEO_GRB + NEO_KHZ800);
 
 // 100% CR2032-Safe Per-Mode Brightness Caps (out of 255):
 // 0:Heartbeat, 1:Pink Sparkle, 2:Clockwise Chase, 3:Twin Comets, 4:SymFill, 5:Solid

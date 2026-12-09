@@ -111,10 +111,13 @@
       badgeEl.textContent = `2×2 Block ${Sim.fmtCoord(item.col, item.row)}–${Sim.fmtCoord(item.col + 1, item.row + 1)}`;
       sumEl.innerHTML = `Center <span class="font-mono text-white">(${item.col + 0.5}, ${item.row + 0.5})</span> · Mirror partner: <strong class="text-pink-300">LED ${mirrorIdx}</strong> · Uniform <strong class="text-sky-300">~3.0 mm standoff</strong> (cardboard shim) for gentle 2×2 leg splay. Spacing: Prev (#${prev.idx}) = <span class="font-mono text-emerald-300">${dPrev.toFixed(2)} mm</span>, Next (#${next.idx}) = <span class="font-mono text-emerald-300">${dNext.toFixed(2)} mm</span>.`;
 
+      const fmtPin = (c, r) => Sim.state.viewMode === 'back'
+        ? `${Sim.fmtCoord(c, r)} (Back ${Sim.fmtBackCoord(c, r)})`
+        : Sim.fmtCoord(c, r);
       const pinInfo = [
         { k: 'DIN',  cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40', desc: item.idx === 0 ? 'Receives data from back 330Ω Resistor OUT (10I)' : `Data IN from LED ${item.idx - 1} DOUT (${Sim.fmtCoord(...prev.pins.DOUT)})` },
-        { k: 'VDD',  cls: 'bg-red-500/20 text-red-300 border-red-500/40',       desc: 'Inner VCC (+V) 30 AWG Red Insulated Bus' },
-        { k: 'GND',  cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40',       desc: 'Outer GND (0V) 30 AWG Cyan Insulated Bus' },
+        { k: 'VDD',  cls: 'bg-red-500/20 text-red-300 border-red-500/40',       desc: 'Inner VCC (+5.3V) 30 AWG Red Insulated Bus' },
+        { k: 'GND',  cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40',       desc: 'Outer GND (0V) 30 AWG Black Insulated Bus' },
         { k: 'DOUT', cls: 'bg-amber-500/20 text-amber-200 border-amber-500/40', desc: item.idx === n - 1 ? 'End of daisy-chain (NC — leave unsoldered)' : `Data OUT to LED ${item.idx + 1} DIN (${Sim.fmtCoord(...next.pins.DIN)})` },
       ];
 
@@ -122,7 +125,7 @@
         <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col gap-0.5">
           <div class="flex items-center justify-between">
             <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${pi.cls}">${pi.k}</span>
-            <span class="font-mono text-xs font-bold text-white">Hole ${Sim.fmtCoord(...item.pins[pi.k])}</span>
+            <span class="font-mono text-xs font-bold text-white">Hole ${fmtPin(...item.pins[pi.k])}</span>
           </div>
           <p class="text-[11px] text-slate-400 leading-snug">${pi.desc}</p>
         </div>
@@ -138,15 +141,20 @@
         purple: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
         slate:  'bg-slate-700/40 text-slate-300 border-slate-600/50',
       };
-      gridEl.innerHTML = item.pins.map(p => `
+      gridEl.innerHTML = item.pins.map(p => {
+        const coordTxt = Sim.state.viewMode === 'back'
+          ? `${Sim.fmtCoord(...p.coord)} (Back ${Sim.fmtBackCoord(...p.coord)})`
+          : Sim.fmtCoord(...p.coord);
+        return `
         <div class="p-2 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col gap-0.5">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-1">
             <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border ${colorMap[p.color] || colorMap.slate}">${p.label}</span>
-            <span class="font-mono text-xs font-bold text-white">${Sim.fmtCoord(...p.coord)}</span>
+            <span class="font-mono text-[11px] font-bold text-white">${coordTxt}</span>
           </div>
           <p class="text-[11px] text-slate-400 leading-snug">${p.role}</p>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
   }
 

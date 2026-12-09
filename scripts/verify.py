@@ -15,6 +15,7 @@ EXPECTED_SCRIPTS = [
     'simulator/inspector.js',
     'simulator/animation.js',
     'simulator/renderer.js',
+    'simulator/world3d.js',
     'simulator/tutorial.js',
     'simulator/ui.js',
 ]
@@ -40,7 +41,7 @@ for rel in EXPECTED_SCRIPTS:
     if res.returncode != 0:
         js_ok = False
         js_errs.append(f'{rel}: {res.stderr.strip()}')
-check('1. JS syntax (node --check on 8 simulator/*.js)', js_ok, '; '.join(js_errs) if js_errs else '8/8 clean')
+check(f'1. JS syntax (node --check on {len(EXPECTED_SCRIPTS)} simulator/*.js)', js_ok, '; '.join(js_errs) if js_errs else f'{len(EXPECTED_SCRIPTS)}/{len(EXPECTED_SCRIPTS)} clean')
 
 # 2. index.html structure & file:// compatibility
 index_html = read('index.html')
@@ -51,7 +52,7 @@ scripts_in_order = script_matches == EXPECTED_SCRIPTS
 check(
     '2. index.html & file:// compatibility',
     has_css and not has_module and scripts_in_order,
-    f'css={has_css}, no_module={not has_module}, scripts={len(script_matches)}/8'
+    f'css={has_css}, no_module={not has_module}, scripts={len(script_matches)}/{len(EXPECTED_SCRIPTS)}'
 )
 
 # 3. DOM ID integrity across all simulator/*.js -> index.html
@@ -149,7 +150,18 @@ def run_drc(leds, comp_pins, traces):
         connected([traces['ctrl'][2]], [(3, 18), (7, 9)]) and
         connected([traces['ctrl'][3]], [(12, 18), (8, 9)])
     )
-    return len(collisions) == 0, min_dist, vcc_ok and gnd_ok and data_ok and ctrl_ok
+    # Ensure ZERO back wires pass through the interior of the already-soldered DIP-8 socket (Cols 6..9, Rows 9..12)
+    socket_cross = False
+    for net_polys in traces.values():
+        for poly in net_polys:
+            for a, b in zip(poly, poly[1:]):
+                for k in range(1, 10):
+                    t = k / 10.0
+                    c = a[0] + (b[0] - a[0]) * t
+                    r = a[1] + (b[1] - a[1]) * t
+                    if 5.8 <= c <= 9.2 and 9.2 <= r <= 11.8:
+                        socket_cross = True
+    return len(collisions) == 0, min_dist, vcc_ok and gnd_ok and data_ok and ctrl_ok and (not socket_cross)
 
 comp_pins = parse_comp_pins()
 leds_12 = parse_leds('LEDS_12')

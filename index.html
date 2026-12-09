@@ -55,6 +55,9 @@
           <button id="btnViewXray" data-view="xray" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
             X-Ray (Both Layers)
           </button>
+          <button id="btnViewWorld" data-view="world" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-cyan-300 hover:text-white hover:bg-slate-800">
+            World Mode (3D)
+          </button>
         </div>
 
         <button id="btnTutorialToggle" type="button"
@@ -113,22 +116,22 @@
           <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-red-500/45 cursor-pointer select-none transition">
             <input id="layerVcc" type="checkbox" checked class="accent-red-500 w-3.5 h-3.5 cursor-pointer shrink-0" />
             <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">VCC Bus<span class="block text-[10px] text-slate-400 font-mono">30AWG Red</span></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">VCC 5.3V<span class="block text-[10px] text-slate-400 font-mono">30AWG Red</span></span>
           </label>
           <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-sky-400/45 cursor-pointer select-none transition">
             <input id="layerGnd" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
-            <span class="w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_8px_#38bdf8] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">GND Bus<span class="block text-[10px] text-slate-400 font-mono">30AWG Cyan</span></span>
+            <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400 shrink-0"></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">GND 0V<span class="block text-[10px] text-slate-400 font-mono">30AWG Black</span></span>
           </label>
           <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-amber-400/45 cursor-pointer select-none transition">
             <input id="layerData" type="checkbox" checked class="accent-amber-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
             <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">Data Chain<span id="dataRangeLabel" class="block text-[10px] text-slate-400 font-mono">0 → 11</span></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">Data Chain<span id="dataRangeLabel" class="block text-[10px] text-slate-400 font-mono">Yellow 0 → 11</span></span>
           </label>
           <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-purple-400/45 cursor-pointer select-none transition">
             <input id="layerCtrl" type="checkbox" checked class="accent-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
             <span class="w-2.5 h-2.5 rounded-full bg-purple-400 shadow-[0_0_8px_#a855f7] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">3 Controls<span class="block text-[10px] text-slate-400 font-mono">30AWG Insul</span></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">6V &amp; Btns<span class="block text-[10px] text-slate-400 font-mono">Wht/Pur/Blu</span></span>
           </label>
           <label class="col-span-2 sm:col-span-1 flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-emerald-400/50 cursor-pointer select-none transition">
             <input id="layerClearance" type="checkbox" class="accent-emerald-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
@@ -161,12 +164,20 @@
           <span>
             Click <strong class="text-purple-300">MODE (01R–03T)</strong> · <strong class="text-emerald-300">PWR (06S–08S)</strong> · <strong class="text-pink-300">COLOR (12R–14T)</strong>
           </span>
-          <span id="coordReadout" class="font-mono text-emerald-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
-            Hover pad to inspect
-          </span>
+          <div class="flex items-center gap-1.5">
+            <div id="stage2dZoomBar" class="inline-flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 p-0.5">
+              <button id="btn2dZoomOut" type="button" title="Zoom Out 2D Board" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold text-slate-300 hover:text-white hover:bg-slate-800 transition">−</button>
+              <span id="val2dZoom" class="px-1 text-[10px] font-mono text-slate-300">100%</span>
+              <button id="btn2dZoomIn" type="button" title="Zoom In 2D Board" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold text-slate-300 hover:text-white hover:bg-slate-800 transition">+</button>
+              <button id="btn2dZoomReset" type="button" title="Reset 2D Zoom" class="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-slate-800 transition">Fit</button>
+            </div>
+            <span id="coordReadout" class="font-mono text-emerald-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
+              Hover pad to inspect
+            </span>
+          </div>
         </div>
 
-        <div class="w-full max-w-[500px] mx-auto select-none">
+        <div id="stage2dWrap" class="w-full max-w-[520px] mx-auto select-none overflow-auto">
           <svg id="perfboardSvg" viewBox="0 0 520 795" class="w-full h-auto block drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)]" aria-label="14x20 Portrait Perfboard Interactive Renderer">
             <defs>
               <linearGradient id="pcbBaseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -242,6 +253,64 @@
             <g id="layerSelectionHighlights" style="pointer-events: none;"></g>
             <g id="layerTutorialHighlights" style="pointer-events: none;"></g>
           </svg>
+        </div>
+
+        <!-- Interactive 3D World Mode Stage -->
+        <div id="world3dStage" class="hidden w-full flex-col gap-2.5 select-none">
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-slate-900/90 border border-slate-800">
+            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="3D Camera Presets">
+              <button type="button" data-cam="iso" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 transition">Iso</button>
+              <button type="button" data-cam="front" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Front</button>
+              <button type="button" data-cam="back" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Back</button>
+              <button type="button" data-cam="side" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Side (+3mm)</button>
+              <button type="button" data-cam="ledleg" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">LED Macro</button>
+              <button type="button" data-cam="socket" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">DIP-8 Macro</button>
+              <button type="button" data-cam="wires" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Wire Macro</button>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btnWorldZoomIn" type="button" title="Zoom In" class="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-slate-950/80 hover:bg-slate-800 text-slate-200 border border-slate-700 transition">+</button>
+              <button id="btnWorldZoomOut" type="button" title="Zoom Out" class="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-slate-950/80 hover:bg-slate-800 text-slate-200 border border-slate-700 transition">−</button>
+              <button id="btnWorldReset" type="button" class="px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700 transition">Reset</button>
+            </div>
+          </div>
+
+          <div id="world3dViewport" class="world3d-viewport relative w-full rounded-xl overflow-hidden border border-slate-800 bg-slate-950">
+            <canvas id="world3dCanvas" class="w-full h-full block"></canvas>
+            <canvas id="world3dHud" class="absolute inset-0 w-full h-full pointer-events-none block"></canvas>
+            <div class="world3d-badge-tl absolute pointer-events-none flex flex-wrap items-center gap-1.5">
+              <span id="world3dEngineBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/85 text-cyan-300 border border-cyan-500/35">3D World · Real mm</span>
+              <span id="world3dZoomReadout" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/85 text-slate-300 border border-slate-800">Zoom: 1.0×</span>
+              <span id="world3dWireReadout" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/85 text-slate-200 border border-slate-800">30AWG: Red=VCC · Black=GND · Yellow=DATA · White=6V · Purple=MODE · Blue=COLOR · Green=Series</span>
+            </div>
+            <div class="world3d-hint-bl absolute pointer-events-none text-[10px] font-mono text-slate-400 bg-slate-950/80 px-2 py-1 rounded-md border border-slate-800/80">
+              Drag: Orbit · Scroll: Macro Zoom · Shift+Drag / Right-Drag: Pan · Click part: Inspect / Toggle
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px]">
+            <div class="flex items-center gap-2">
+              <span class="font-mono text-cyan-300 font-semibold whitespace-nowrap">Explode: <span id="valWorldExplode" class="text-white">0%</span></span>
+              <input id="sliderWorldExplode" type="range" min="0" max="100" value="0" class="lab-slider flex-1" style="background: linear-gradient(90deg, #1e293b, #22d3ee);" />
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
+                <input id="toggleWorldHolders" type="checkbox" checked class="accent-amber-400 rounded cursor-pointer" />
+                <span>CR2032s</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
+                <input id="toggleWorldArmor" type="checkbox" class="accent-sky-400 rounded cursor-pointer" />
+                <span>Acrylic Armor</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
+                <input id="toggleWorldGhostPcb" type="checkbox" class="accent-emerald-400 rounded cursor-pointer" />
+                <span>Ghost PCB</span>
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
+                <input id="toggleWorldSpin" type="checkbox" class="accent-pink-500 rounded cursor-pointer" />
+                <span>Auto-Spin</span>
+              </label>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -534,11 +603,11 @@
           <div class="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5">
             <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400">LED Chip Color Order (Verify on Breadboard First!)</span>
             <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="NeoPixel Color Order">
-              <button id="btnOrderRgb" data-order="NEO_RGB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-pink-600 text-white">
-                NEO_RGB (5mm WS2812D-F5 / PL9823)
+              <button id="btnOrderGrb" data-order="NEO_GRB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-pink-600 text-white">
+                NEO_GRB (Verified Batch Default)
               </button>
-              <button id="btnOrderGrb" data-order="NEO_GRB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-slate-900 text-slate-300 hover:text-white border border-slate-800">
-                NEO_GRB (WS2812B clones)
+              <button id="btnOrderRgb" data-order="NEO_RGB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-slate-900 text-slate-300 hover:text-white border border-slate-800">
+                NEO_RGB (Alt WS2812D-F5 / PL9823)
               </button>
             </div>
           </div>
@@ -549,64 +618,101 @@
       </div>
 
     </aside>
-  </main>
 
-  <!-- ===================================================================== -->
-  <!-- INTERACTIVE TUTORIAL PANEL (Fixed Bottom Drawer)                      -->
-  <!-- ===================================================================== -->
-  <div id="tutorialPanel" role="complementary" aria-label="Build Tutorial" aria-hidden="true">
-    <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 border-b border-slate-800/80 shrink-0">
-      <div class="flex flex-wrap items-center gap-2.5">
-        <span class="w-2.5 h-2.5 rounded-full bg-pink-400 shadow-[0_0_10px_#f472b6]"></span>
-        <span class="font-bold text-sm text-white tracking-tight">Assembly Walkthrough</span>
-        <span id="tutStepCounter" class="text-[11px] font-mono px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/35">Step 1 of 20</span>
-        <select id="tutStepJump" aria-label="Jump to tutorial step" class="rounded-lg bg-slate-900 border border-slate-700 px-2 py-1 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-pink-500 cursor-pointer max-w-[230px]"></select>
-        <span id="tutCheckStatus" class="text-[10.5px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">0/3 checked</span>
+    <!-- ===================================================================== -->
+    <!-- INTERACTIVE BUILD STUDIO PANEL (Native Right Column on Desktop / Sheet on Mobile) -->
+    <!-- ===================================================================== -->
+    <div id="tutorialPanel" class="lg:col-span-5" role="complementary" aria-label="Build Tutorial" aria-hidden="true">
+      <!-- Top Studio Header + Phase + 2D/3D Switcher -->
+      <div class="tut-header px-4 pt-3.5 pb-3 border-b border-slate-800/90 shrink-0 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full bg-pink-500 shadow-[0_0_10px_#ec4899] shrink-0"></span>
+            <span id="tutPhaseBadge" class="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-pink-500/15 text-pink-300 border border-pink-500/35 truncate">
+              Phase 1 · Setup
+            </span>
+            <span id="tutStepCounter" class="text-[11px] font-mono font-semibold text-slate-300 whitespace-nowrap">
+              Step 1 / 20
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="tutToggle3dBtn" type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition">
+              3D World
+            </button>
+            <button id="tutMinimizeBtn" type="button"
+              class="tut-mobile-only px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition border border-slate-700">
+              Minimize
+            </button>
+            <button id="tutCloseBtn" type="button"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition border border-slate-700">
+              Exit
+            </button>
+          </div>
+        </div>
+
+        <!-- Smooth Gradient Progress Bar -->
+        <div class="w-full h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
+          <div id="tutProgressBar" class="h-full rounded-full transition-all duration-200" style="width: 5%; background: linear-gradient(90deg, #ec4899, #34d399);"></div>
+        </div>
+
+        <!-- Step Selector + Checklist Counter -->
+        <div class="flex items-center gap-2">
+          <select id="tutStepJump" aria-label="Jump to tutorial step"
+            class="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700/90 px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-pink-500 cursor-pointer"></select>
+          <span id="tutCheckStatus" class="shrink-0 text-[10.5px] font-mono font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">
+            0/3 checked
+          </span>
+        </div>
       </div>
-      <div class="flex items-center gap-2">
+
+      <!-- Scrollable Step Content Body -->
+      <div id="tutPanel-body" class="p-4 space-y-3.5 text-sm">
+        <div class="space-y-2.5">
+          <h3 id="tutStepTitle" class="text-base font-bold text-white leading-snug tracking-tight"></h3>
+          <div id="tutMetaStrip" class="flex flex-wrap items-center gap-1.5"></div>
+          <div id="tutStepInstr" class="tut-step-instr text-xs text-slate-200 leading-relaxed space-y-2"></div>
+        </div>
+
+        <div id="tutSubControls" class="hidden"></div>
+
+        <!-- Verification Checklist -->
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Before Moving On — Check Off Each Item</div>
+          <div id="tutChecklist" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Tip, Expected Result & Target Pads -->
+        <div class="space-y-2.5 pt-1">
+          <div id="tutTipBox" class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-100 leading-relaxed hidden">
+            <div class="font-semibold text-amber-300 mb-1 flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider">Beginner Tip &amp; Safety</div>
+            <div id="tutTipText"></div>
+          </div>
+          <div id="tutExpectBox" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/35 text-xs text-emerald-100 leading-relaxed">
+            <div class="font-semibold text-emerald-300 mb-1 flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider">What Your Board Should Look Like</div>
+            <div id="tutExpectText"></div>
+          </div>
+          <div id="tutHoleBadge" class="hidden p-3 rounded-xl bg-sky-500/10 border border-sky-400/35 text-xs">
+            <div class="font-semibold text-sky-300 mb-1.5 text-[11px] font-mono uppercase tracking-wider">Target Perfboard Holes</div>
+            <div id="tutHoleList" class="flex flex-wrap gap-1.5 font-mono text-[11px]"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sticky Bottom Prev / Next Navigation Footer -->
+      <div class="tut-footer px-4 py-3 border-t border-slate-800/90 bg-slate-950/90 flex items-center justify-between gap-2 shrink-0">
         <button id="tutPrevBtn" type="button"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition disabled:opacity-30 disabled:cursor-not-allowed">
-          ← Prev
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-30 disabled:cursor-not-allowed">
+          ← Previous
         </button>
+        <span id="tutFooterHint" class="text-[10.5px] font-mono text-slate-400 hidden sm:inline-block">Keys: ← / → · Esc</span>
         <button id="tutNextBtn" type="button"
-          class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-pink-600 hover:bg-pink-500 text-white transition">
+          class="px-4 py-2 rounded-xl text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-sm transition">
           Next Step →
         </button>
-        <button id="tutMinimizeBtn" type="button"
-          class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition border border-slate-700">
-          Minimize
-        </button>
-        <button id="tutCloseBtn" type="button"
-          class="ml-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition border border-slate-700">
-          Close
-        </button>
       </div>
     </div>
-
-    <div id="tutPanel-body" class="px-5 py-3.5 grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
-      <div class="md:col-span-2 space-y-2.5">
-        <h3 id="tutStepTitle" class="text-base font-bold text-white leading-snug"></h3>
-        <div id="tutStepInstr" class="tut-step-instr text-xs text-slate-300 leading-relaxed space-y-1.5"></div>
-        <div id="tutSubControls" class="hidden"></div>
-        <div id="tutChecklist" class="space-y-1.5 pt-1"></div>
-      </div>
-
-      <div class="space-y-2.5">
-        <div id="tutTipBox" class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-xs text-amber-200 leading-relaxed hidden">
-          <div class="font-semibold text-amber-300 mb-1 flex items-center gap-1.5">Note</div>
-          <div id="tutTipText"></div>
-        </div>
-        <div id="tutExpectBox" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 text-xs text-emerald-200 leading-relaxed">
-          <div class="font-semibold text-emerald-300 mb-1 flex items-center gap-1.5">Expected Result</div>
-          <div id="tutExpectText"></div>
-        </div>
-        <div id="tutHoleBadge" class="hidden p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/30 text-xs font-mono text-sky-300">
-          <div class="font-semibold text-sky-300 mb-1">Target Pads</div>
-          <div id="tutHoleList" class="leading-relaxed break-words"></div>
-        </div>
-      </div>
-    </div>
-  </div>
+  </main>
 
   <!-- Ordered classic scripts (file:// compatible, no server required) -->
   <script src="simulator/config.js"></script>
@@ -615,6 +721,7 @@
   <script src="simulator/inspector.js"></script>
   <script src="simulator/animation.js"></script>
   <script src="simulator/renderer.js"></script>
+  <script src="simulator/world3d.js"></script>
   <script src="simulator/tutorial.js"></script>
   <script src="simulator/ui.js"></script>
 </body>

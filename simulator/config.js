@@ -23,7 +23,9 @@
 
   const fmtCol = (c) => String(c).padStart(2, '0');
   const fmtRow = (r1) => ROW_LABELS[r1 - 1];
+  const fmtBackRow = (r1) => ROW_LABELS[ROWS - r1]; // PY-4cm*6cm 22402A-18 Back silkscreen prints T(top)->A(bottom)
   const fmtCoord = (c, r1) => `${fmtCol(c)}${fmtRow(r1)}`;
+  const fmtBackCoord = (c, r1) => `${fmtCol(c)}${fmtBackRow(r1)}`;
 
   function holePos(col, row1, viewMode = Sim.state.viewMode) {
     const mCol = viewMode === 'back' ? (COLS + 1 - col) : col;
@@ -141,56 +143,56 @@
     cap100nf: {
       id: 'cap100nf',
       side: 'back',
-      name: '0.1µF (104) Ceramic Cap (Back Center-Left)',
-      coords: 'BACK · Col 05 · 05J (GND) & 05L (VCC)',
-      summary: 'Mounted flat on the BACK inside the center gap right next to ATtiny85 Pin 8 (06L) and Pin 4 (09I) to filter high-frequency noise. Non-polarized.',
+      name: '0.1µF (104) Ceramic Cap (Back Col 05 · Right of Socket)',
+      coords: 'BACK · Col 05 · 05J (GND) & 05L (VCC) [Back print: 05K, 05I]',
+      summary: 'Mounted flat on the BACK inside the center gap right beside ATtiny85 Pin 8 (06L) and Pin 1 (06I) to filter high-frequency noise. Non-polarized.',
       pins: [
-        { label: 'Top Leg (GND)', coord: [5, 10], role: 'To ATtiny Pin 4 (09I) & Outer GND Bus', color: 'sky' },
+        { label: 'Top Leg (GND)', coord: [5, 10], role: 'Routes around Row H to ATtiny Pin 4 (09I) & Outer GND Bus', color: 'sky' },
         { label: 'Bot Leg (VCC)', coord: [5, 12], role: '1-hole jump → ATtiny Pin 8 (06L) & VCC Bus', color: 'red' },
       ]
     },
     resistor: {
       id: 'resistor',
       side: 'back',
-      name: '330Ω 1/4W Resistor (Back Center-Right)',
-      coords: 'BACK · Col 10 · 10I (OUT) & 10L (IN)',
-      summary: 'Mounted on the BACK right next to ATtiny85 PB0 (09L). Protects LED 0 DIN and keeps the front face completely uncluttered.',
+      name: '330Ω 1/4W Resistor (Back Col 10 · Left of Socket)',
+      coords: 'BACK · Col 10 · 10I (OUT) & 10L (IN) [Back print: 10L, 10I]',
+      summary: 'Mounted on the BACK right next to ATtiny85 PB0 (09L). Protects LED 0 DIN and keeps the front face completely uncluttered. Blue 5-band (Org-Org-Blk-Blk-Brn) or tan 4-band (Org-Org-Brn-Gold).',
       pins: [
-        { label: 'Top Leg (OUT)', coord: [10, 9],  role: '30 AWG wire → LED 0 Bottom Tip DIN (08P)', color: 'amber' },
+        { label: 'Top Leg (OUT)', coord: [10, 9],  role: '30 AWG Yellow wire → LED 0 Bottom Tip DIN (08P)', color: 'amber' },
         { label: 'Bot Leg (IN)',  coord: [10, 12], role: '1-hole jump ← ATtiny85 Pin 5 PB0 (09L)', color: 'amber' },
       ]
     },
     diode: {
       id: 'diode',
       side: 'back',
-      name: '1N4007 Voltage-Drop Diode (Back Lower-Left)',
-      coords: 'BACK · Col 02 · 02N (Cathode) & 02Q (Anode)',
-      summary: 'Tucked vertically in the open 8.5 mm back-left strip alongside the bottom CR2032 holder (+1.31 mm clear). Silver cathode band MUST point UP (02N)!',
+      name: '1N4007 Voltage-Drop Diode (Back Col 02 · Right Edge)',
+      coords: 'BACK · Col 02 · 02N (Cathode) & 02Q (Anode) [Back print: 02G, 02D]',
+      summary: 'Tucked vertically in the open back-right strip (Back view, Col 02) alongside the bottom CR2032 holder. Silver cathode band MUST point UP toward the top of the board (02N / Back 02G)!',
       pins: [
-        { label: 'Cathode (Band UP)', coord: [2, 14], role: 'Regulated ~5.3V → Inner VCC Bus', color: 'red' },
-        { label: 'Anode (Black DN)',  coord: [2, 17], role: 'Switched (+V) ← Slide Switch ON (08S)', color: 'purple' },
+        { label: 'Cathode (Band UP)', coord: [2, 14], role: 'Regulated ~5.3V → Inner VCC Bus (30 AWG Red)', color: 'red' },
+        { label: 'Anode (Black DN)',  coord: [2, 17], role: 'Switched (+V) ← Slide Switch ON (08S, 30 AWG White)', color: 'purple' },
       ]
     },
     cap470uf: {
       id: 'cap470uf',
       side: 'back',
-      name: '470µF 10V Compact Cap (Back Lower-Right, Bent Flat)',
-      coords: 'BACK · Col 14 · 14O (+) & 14P (−)',
-      summary: 'Compact 6.3 mm dia 470µF 10V cap (or 2× slim 220µF 10V 5 mm caps in parallel) bent 90° flat along the right edge beside the bottom holder (+1.92 mm clear). Polarized: + at 14O, − stripe at 14P.',
+      name: '470µF 10V Compact Cap (Back Col 14 · Left Edge, Bent UP)',
+      coords: 'BACK · Col 14 · 14O (+) & 14P (−) [Back print: 14F, 14E]',
+      summary: 'Compact 6×11 mm 470µF 10V cap bent 90° flat UPWARD along Col 14 (Rows O→K, keeping COLOR button pads 14R–14T completely clear!). Polarized: + long leg at 14O, − stripe leg at 14P.',
       pins: [
-        { label: 'Cap (+) Long Leg',   coord: [14, 15], role: 'Tied to Inner VCC Bus', color: 'red' },
-        { label: 'Cap (−) Stripe Leg', coord: [14, 16], role: 'Tied to ColorBtn GND (14T) & BATT− (10T)', color: 'sky' },
+        { label: 'Cap (+) Long Leg',   coord: [14, 15], role: 'Tied to Inner VCC Bus (30 AWG Red)', color: 'red' },
+        { label: 'Cap (−) Stripe Leg', coord: [14, 16], role: 'Tied to ColorBtn GND (14T) & BATT− (10T, 30 AWG Black)', color: 'sky' },
       ]
     },
     battPads: {
       id: 'battPads',
       side: 'back',
-      name: 'Rear Battery Pack Wire Pads (Row T)',
-      coords: 'Row T · 07T (BATT+) & 10T (BATT−)',
-      summary: 'Dedicated bottom-edge pads receiving the insulated red (+) and black (−) leads from the Top & Bottom CR2032 holders wired in series.',
+      name: 'Rear Battery Pack Wire Pads (Row T / Back Row A)',
+      coords: 'Row T · 07T (BATT+) & 10T (BATT−) [Back print: 07A, 10A]',
+      summary: 'Dedicated bottom-edge pads receiving the insulated White (+) and Black (−) flying leads from the Top & Bottom CR2032 holders. Solder flying pigtails HERE BEFORE applying Kapton tape or sticking the bottom holder down!',
       pins: [
-        { label: 'BATT (+) Red Lead',   coord: [7, 20],  role: '1-hole jump → Slide Switch COM (07S)', color: 'purple' },
-        { label: 'BATT (−) Black Lead', coord: [10, 20], role: 'Tied to ColorBtn GND (12T) & LED 0 GND (08Q)', color: 'sky' },
+        { label: 'BATT (+) White Lead', coord: [7, 20],  role: '1-hole jump → Slide Switch COM (07S) + Bottom Holder (+)', color: 'purple' },
+        { label: 'BATT (−) Black Lead', coord: [10, 20], role: 'Tied to ColorBtn GND (12T) & LED 0 GND (08Q) + Top Holder (−)', color: 'sky' },
       ]
     },
     backBatteryPack: {
@@ -198,10 +200,10 @@
       side: 'back',
       name: 'Top & Bottom 23 mm CR2032 Holders (Series Pack)',
       coords: 'BACK · Rows A–H & Rows M–T (Center Socket Open!)',
-      summary: 'Two separate flat 23 mm CR2032 PCB holders mounted over 2 layers of Kapton tape + thin rigid plastic backing at Top (Rows A–H) and Bottom (Rows M–T), leaving the Center DIP-8 Socket (Rows I–L) completely accessible for reprogramming anytime!',
+      summary: 'Two PCB-mount 23 mm CR2032 holders with their bottom pins carefully bent 90° flat and insulated, mounted over 2 layers of Kapton tape + thin rigid plastic at Top (Rows A–H) and Bottom (Rows M–T). Bottom holder (+) tab points LEFT in Back view (toward Col 14 below 14P), leaving the Center DIP-8 Socket (Rows I–L) completely open!',
       pins: [
-        { label: 'Series Pack (+)', coord: [7, 20],  role: 'Red insulated wire → BATT+ pad (07T)', color: 'purple' },
-        { label: 'Series Pack (−)', coord: [10, 20], role: 'Black insulated wire → BATT− pad (10T)', color: 'sky' },
+        { label: 'Series Pack (+)', coord: [7, 20],  role: 'White insulated lead → BATT+ pad (07T / Back 07A)', color: 'purple' },
+        { label: 'Series Pack (−)', coord: [10, 20], role: 'Black insulated lead → BATT− pad (10T / Back 10A)', color: 'sky' },
       ]
     }
   };
@@ -283,7 +285,7 @@
     powerSource: 'cr2032_fresh',
     safeModeCap: true,
     pattern: 'heartbeat',
-    colorOrder: 'NEO_RGB',
+    colorOrder: 'NEO_GRB',
     colorIdx: 0,
     r: 255,
     g: 15,
@@ -322,7 +324,9 @@
     SVG_NS,
     fmtCol,
     fmtRow,
+    fmtBackRow,
     fmtCoord,
+    fmtBackCoord,
     holePos,
     ledSpacingMm,
     el,
