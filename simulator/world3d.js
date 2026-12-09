@@ -1220,33 +1220,47 @@
       }
     }
 
-    // --- 7. SPLIT 20 mm KAPTON POLYIMIDE TAPE (2 OVERLAPPING LAYERS, OPEN CENTER BAY) ---
+    // --- 7. SPLIT 20 mm KAPTON TAPE + RIGID PLASTIC SHIELD (RESTING FLUSH ON WIRES/JOINTS, OPEN CENTER BAY) ---
+    // Physical Z stack behind Back PCB (-0.80 mm):
+    //   -0.80 to -1.62 mm: solder fillets & 30 AWG wires
+    //   -1.62 to -1.76 mm: 2 layers Kapton polyimide tape (0.14 mm)
+    //   -1.76 to -2.40 mm: thin rigid plastic shield / cut gift card (0.64 mm)
+    const zKaptonTop = -HALF_T - 0.88 + zKapton;        // -1.68 mm (flush over back solder/wires)
+    const zPlasticMid = -HALF_T - 1.28 + zKapton * 1.1; // -2.08 mm (0.64 mm rigid card flush on Kapton)
     if (vis.kapton) {
-      const kz = -HALF_T - 2.42 + zKapton;
       const topCenterY = (mmY(1) + mmY(8)) / 2 + 0.3;
       const botCenterY = (mmY(13) + mmY(19)) / 2 - 0.2;
-      addBox(0, topCenterY, kz, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.34 });
-      addBox(0, botCenterY, kz, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.34 });
+      // 2 overlapping layers of amber Kapton tape
+      addBox(0, topCenterY, zKaptonTop, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.42 });
+      addBox(0, botCenterY, zKaptonTop, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.42 });
+      // Rigid cut plastic card shield (0.64 mm) stuck directly over each Kapton zone (clearing 1N4007 & 470uF)
+      addBox(0, topCenterY, zPlasticMid, 24.0, 19.0, 0.64, [0.22, 0.26, 0.34], { alpha: 0.88 });
+      addBox(0, botCenterY, zPlasticMid, 23.0, 18.0, 0.64, [0.22, 0.26, 0.34], { alpha: 0.88 });
     }
 
-    // --- 8. REAR POWER STAGE: TWIN 23.00 mm CR2032 HOLDERS + SOLDER TABS + SERIES LEADS ---
+    // --- 8. REAR POWER STAGE: DOUBLE-SIDED FOAM PAD + TWIN 23.5 mm CR2032 HOLDERS (FLUSH, ZERO FLOATING!) ---
     if (vis.holders) {
-      const hz = -HALF_T - 2.80 + zHolders;
+      // Double-sided foam tape (0.80 mm): -2.40 to -3.20 mm; CR2032 holder base sits flush at -3.20 mm!
+      const zFoamTop = -HALF_T - 1.60 + zHolders * 0.90; // -2.40 mm (flush against plastic shield!)
+      const hz       = -HALF_T - 2.40 + zHolders;        // -3.20 mm (flush against foam tape!)
       if (state.powerSource === 'usb_lipo') {
         const ly = mmY(16.5);
-        addBox(0, ly, hz - 2.3, 21.0, 14.5, 4.4, [0.18, 0.22, 0.30], { metal: 0.55 });
-        addBox(0, ly + 6.5, hz - 2.3, 18.0, 2.0, 4.6, [0.90, 0.62, 0.08], { alpha: 0.72 });
+        addBox(0, ly, (zFoamTop + hz) / 2, 18.0, 12.0, 0.80, [0.85, 0.87, 0.90]);
+        addBox(0, ly, hz - 2.2, 21.0, 14.5, 4.4, [0.18, 0.22, 0.30], { metal: 0.55 });
+        addBox(0, ly + 6.5, hz - 2.2, 18.0, 2.0, 4.6, [0.90, 0.62, 0.08], { alpha: 0.72 });
         // White (+) and Black (-) power leads from LiPo protection board to 07T & 10T
-        addTubePath([[-2.0, ly - 7.0, hz - 2.3], [mmX(7), mmY(20), hz - 1.2], [mmX(7), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.94, 0.96, 0.98], 8);
-        addTubePath([[ 2.0, ly - 7.0, hz - 2.3], [mmX(10), mmY(20), hz - 1.2], [mmX(10), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.11, 0.13, 0.17], 8);
-        hitTargets.push({ x: 0, y: ly, z: hz - 2.3, r: 9.0, item: COMPS.backBatteryPack, action: 'comp' });
+        addTubePath([[-2.0, ly - 7.0, hz - 2.2], [mmX(7), mmY(20), hz - 1.2], [mmX(7), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.94, 0.96, 0.98], 8);
+        addTubePath([[ 2.0, ly - 7.0, hz - 2.2], [mmX(10), mmY(20), hz - 1.2], [mmX(10), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.11, 0.13, 0.17], 8);
+        hitTargets.push({ x: 0, y: ly, z: hz - 2.2, r: 9.0, item: COMPS.backBatteryPack, action: 'comp' });
       } else {
         const yH1 = mmY(3.8);
         const yH2 = mmY(17.4);
-        const rHold = SPECS.HOLDER_D / 2; // 11.50 mm exact
+        const rHold = SPECS.HOLDER_D / 2; // 11.75 mm exact
         const rCell = SPECS.CELL_D / 2;   // 10.00 mm exact
 
         [yH1, yH2].forEach((cy, hi) => {
+          // Double-sided foam adhesive pad (0.80 mm thick, Ø 18 mm) bonding holder solidly to the plastic shield!
+          addCylinder(0, cy, zFoamTop, 0, cy, hz, 9.2, 9.2, 24, [0.84, 0.86, 0.90]);
           // Real closed-wall 23.5 mm black PPS PCB-mount CR2032 holder + rectangular (+) spring clip housing
           addCylinder(0, cy, hz, 0, cy, hz - 1.40, rHold, rHold, 30, [0.09, 0.11, 0.15]);
           addCylinder(0, cy, hz - 1.40, 0, cy, hz - SPECS.HOLDER_H + 0.6, rHold, rHold, 30, [0.10, 0.12, 0.16], { cap0: false, cap1: false });
