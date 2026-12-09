@@ -558,19 +558,22 @@
           pinItem(7, 20, 'BATT+', 'red'),
           pinItem(10, 20, 'BATT−', 'sky'),
         ],
-        instr: `<p><strong>1. Prep Your PCB-Mount CR2032 Holders (CRITICAL!):</strong> Your real holders have <strong>2 sharp metal PCB pins sticking straight down</strong> underneath. Hold the plastic base firmly and carefully <strong>bend both pins 90° flat outward</strong> with pliers (trim slightly if needed) so they sit flush and can NEVER puncture through Kapton into your back wires! Cover the underside metal with a strip of Kapton tape.</p>
-<p><strong>2. Mount Both Holders on the Plastic Pads (double-sided foam tape):</strong></p>
+        instr: `<p><strong>1. Prep &amp; Solder Your PCB-Mount CR2032 Holders BEFORE Sticking Them Down (CRITICAL!):</strong> Your holders have <strong>2 vertical metal pins coming out the bottom</strong> — <strong>DO NOT twist them</strong> (twisting can snap them off!). Instead:</p>
 <ul class="list-disc ml-4 space-y-0.5">
-  <li><strong>Top Holder (<code>Rows A–H</code>):</strong> Rectangular <code>+</code> spring-clip tab pointing <strong>RIGHT in Back view (Col 01 side)</strong>.</li>
-  <li><strong>Bottom Holder (<code>Rows M–T</code>):</strong> Rectangular <code>+</code> spring-clip tab pointing <strong>LEFT in Back view (Col 14 side, safely below <code>14P</code> — clears both <code>1N4007</code> and the DIP-8 socket!)</strong>.</li>
+  <li><strong>Verify polarity first:</strong> Pop a coin cell in and probe with <code>DT9205A</code> (20V DC): RED on the pin under the <strong>rectangular side housing (+)</strong>, BLACK on the <strong>recessed pin ~3 mm inside the opposite rim (−)</strong> → reads <code>+3.2 V</code>. Remove the cells before soldering!</li>
+  <li><strong>Bend both pins 90° flat outward</strong> (away from the center of the holder) using <code>TU-506</code> pliers: the <code>+</code> pin folds flat out past the rectangular tab; the recessed <code>−</code> pin folds flat <strong>underneath the bottom base</strong> reaching near the rim.</li>
+  <li><strong>Solder the wires onto those bent-flat pins FIRST</strong> (in your helping hand, &lt;2 s per pin so you don't melt the plastic!), with each insulated wire exiting cleanly sideways out past the rim:
+    <br>— <strong>GREEN (Series Link):</strong> Top Holder (<code>+</code>) → Bottom Holder (<code>−</code>)
+    <br>— <strong>WHITE Pigtail (from <code>07T</code>):</strong> → Bottom Holder (<code>+</code>)
+    <br>— <strong>BLACK Pigtail (from <code>10T</code>):</strong> → Top Holder (<code>−</code>)</li>
+  <li><strong>Insulate underside:</strong> Stick 1 strip of Kapton tape flat across the bottom of each holder covering both bent pins &amp; solder joints!</li>
 </ul>
-<p><strong>3. Series Wiring (6V Pack):</strong></p>
+<p><strong>2. Mount Both Holders on the Plastic Pads (double-sided foam tape):</strong> Stick a ~0.8–1 mm double-sided foam tape pad across the flat center of each holder base (absorbs the flat-bent pin thickness so it sits rock-solid!):</p>
 <ul class="list-disc ml-4 space-y-0.5">
-  <li><strong>GREEN (Series Link, right edge):</strong> Top Holder (<code>+</code> tab) → Bottom Holder (<code>−</code> pin)</li>
-  <li><strong>WHITE Pigtail (from <code>07T</code>):</strong> → Bottom Holder (<code>+</code> tab, left side)</li>
-  <li><strong>BLACK Pigtail (from <code>10T</code>):</strong> → Top Holder (<code>−</code> pin, left side)</li>
+  <li><strong>Top Holder (<code>Rows A–H</code>):</strong> Rectangular <code>+</code> tab pointing <strong>RIGHT in Back view (Col 01 side)</strong>.</li>
+  <li><strong>Bottom Holder (<code>Rows M–T</code>):</strong> Rectangular <code>+</code> tab pointing <strong>LEFT in Back view (Col 14 side, safely below <code>14P</code> — clears both <code>1N4007</code> and the DIP-8 socket!)</strong>.</li>
 </ul>
-<p>Insulate the soldered holder pins with small Kapton strips, snap in <strong>2× Energizer <code>ECR2032</code> cells</strong> (<code>+</code> side facing up/out), flip to the <strong>Front Face</strong>, and slide <strong>PWR ON</strong>!</p>
+<p><strong>3. Snap in 2× Energizer <code>ECR2032</code> cells</strong> (<code>+</code> side facing up/out), flip to the <strong>Front Face</strong>, and slide <strong>PWR ON</strong>!</p>
 <p><strong>Optional Back Armor (3× M2 screws + nuts):</strong> Uses the <strong>3 non-keyring corners (Top-Right, Bottom-Left, Bottom-Right on Front — leaving TOP-LEFT for the keyring)</strong>. Dry-fit height first because closed-wall holders are ~7.6 mm tall (may need <code>M2×20 mm</code> screws or omitting Nut 1 if tight with <code>M2×16 mm</code>).</p>`,
         tip: 'Click "Front (Clean Face)" above to admire your finished glowing heart! If colors ever look swapped on a different LED batch, pop the ATtiny85 from the open Back socket and toggle NEO_GRB ↔ NEO_RGB in the Sketch tab.',
         expect: `All ${n} diffused LEDs pulse in Hot Neon Pink Heartbeat mode. MODE cycles all 6 CR2032-safe patterns, and COLOR cycles through the palette.`,

@@ -1261,8 +1261,8 @@
         const rCell = SPECS.CELL_D / 2;   // 10.00 mm exact
 
         [yH1, yH2].forEach((cy, hi) => {
-          // Double-sided foam adhesive pad (0.80 mm thick, Ø 18 mm) bonding holder solidly to the plastic shield!
-          addCylinder(0, cy, zFoamTop, 0, cy, hz, 9.2, 9.2, 24, [0.84, 0.86, 0.90]);
+          // Double-sided foam adhesive pad (0.80 mm thick, Ø 17 mm) bonding holder solidly to the plastic shield!
+          addCylinder(0, cy, zFoamTop, 0, cy, hz, 8.4, 8.4, 24, [0.84, 0.86, 0.90]);
           // Real closed-wall 23.5 mm black PPS PCB-mount CR2032 holder + rectangular (+) spring clip housing
           addCylinder(0, cy, hz, 0, cy, hz - 1.40, rHold, rHold, 30, [0.09, 0.11, 0.15]);
           addCylinder(0, cy, hz - 1.40, 0, cy, hz - SPECS.HOLDER_H + 0.6, rHold, rHold, 30, [0.10, 0.12, 0.16], { cap0: false, cap1: false });
@@ -1272,46 +1272,53 @@
           // Exact IEC 20.00 x 3.20 mm brushed stainless Energizer ECR2032 cell seated inside rim
           addCylinder(0, cy, hz - 2.60, 0, cy, hz - 2.60 - SPECS.CELL_H, rCell, rCell, 32, [0.80, 0.84, 0.90], { metal: 0.94 });
           addCylinder(0, cy, hz - 5.80, 0, cy, hz - 6.00, rCell, rCell - 0.45, 32, [0.86, 0.90, 0.95], { metal: 0.96 });
-          // Bent-flat bottom PCB pins protruding cleanly at (+) housing and opposite (-) edge
-          const pinPosX = tabDir * (rHold + 3.2);
-          const pinNegX = -tabDir * (rHold + 0.9);
-          addBox(pinPosX, cy, hz - 0.45, 2.2, 1.2, 0.35, METAL_TIN, { metal: 0.92 });
-          addBox(pinNegX, cy, hz - 0.45, 2.2, 1.2, 0.35, METAL_TIN, { metal: 0.92 });
-          addSphere(pinPosX, cy, hz - 0.65, 0.65, 0.65, 0.45, 5, 10, METAL_TIN, { metal: 0.95 });
-          addSphere(pinNegX, cy, hz - 0.65, 0.65, 0.65, 0.45, 5, 10, METAL_TIN, { metal: 0.95 });
+          // REAL bottom PCB pins bent 90 deg flat outward UNDERNEATH the holder base (resting in the 0.80 mm foam gap!):
+          //   (+) pin emerges from underside of rectangular tab (r ~ 13.0 mm) and bends flat outward to r ~ 15.2 mm
+          //   (-) pin emerges recessed underneath opposite rim (r ~ 8.6 mm) and bends flat outward underneath base to r ~ 11.4 mm
+          const zPin = hz + 0.22; // flat against underside of black base, clear of plastic shield by ~0.58 mm!
+          const posStartX = tabDir * (rHold + 1.3);
+          const posEndX   = tabDir * (rHold + 3.5);
+          const negStartX = -tabDir * (rHold - 3.1);
+          const negEndX   = -tabDir * (rHold - 0.3);
+          addBox((posStartX + posEndX) / 2, cy, zPin, Math.abs(posEndX - posStartX), 1.0, 0.28, METAL_TIN, { metal: 0.92 });
+          addBox((negStartX + negEndX) / 2, cy, zPin, Math.abs(negEndX - negStartX), 1.0, 0.28, METAL_TIN, { metal: 0.92 });
+          // Solder joints tucked cleanly onto the bent-flat underside pins
+          addSphere(posEndX - tabDir * 0.4, cy, zPin + 0.08, 0.62, 0.62, 0.38, 5, 10, METAL_TIN, { metal: 0.95 });
+          addSphere(negEndX + tabDir * 0.4, cy, zPin + 0.08, 0.62, 0.62, 0.38, 5, 10, METAL_TIN, { metal: 0.95 });
 
           hitTargets.push({ x: 0, y: cy, z: hz - 3.8, r: 9.8, item: COMPS.backBatteryPack, action: 'comp' });
         });
 
-        // Physical insulated series & power leads attached directly to the bent-flat holder pins:
+        // Physical insulated series & power leads soldered to the bent-flat underside pins (exiting cleanly through foam gap!):
         const rBatt = SPECS.BATT_WIRE_OD / 2;
         const rCore = SPECS.WIRE_CORE_D / 2;
-        // 1. Series link (Green): Top Holder (+) (-X) -> Bottom Holder (-) (-X)
+        const zPin = hz + 0.28;
+        // 1. Series link (Green): Top Holder (+) bent underside pin (-X) -> Bottom Holder (-) bent underside pin (-X)
         const seriesPts = [
-          [-rHold - 3.2, yH1, hz - 0.65],
-          [-rHold - 4.0, yH1 - 2.5, hz - 0.85],
-          [-rHold - 4.0, 0, hz - 0.85],
-          [-rHold - 3.0, yH2 + 2.5, hz - 0.85],
-          [-rHold - 0.9, yH2, hz - 0.65],
+          [-(rHold + 3.1), yH1, zPin],
+          [-(rHold + 4.1), yH1 - 2.5, hz - 0.3],
+          [-(rHold + 4.1), 0, hz - 0.3],
+          [-(rHold + 2.4), yH2 + 2.2, zPin],
+          [-(rHold - 0.7), yH2, zPin],
         ];
         addTubePath(seriesPts, rBatt, [0.12, 0.78, 0.34], 8);
 
-        // 2. BATT+ White lead (Raw 6V pre-diode): Bottom Holder (+) (+X, Col 14 side) -> routed to 07T (BATT+ pigtail!)
+        // 2. BATT+ White lead (Raw 6V pre-diode): Bottom Holder (+) bent underside pin (+X) -> routed to 07T pigtail!
         const battPosPts = [
-          [rHold + 3.2, yH2, hz - 0.65],
-          [rHold + 3.8, yH2 - 4.5, hz - 0.80],
-          [8.0, mmY(19.9), hz - 0.5],
+          [rHold + 3.1, yH2, zPin],
+          [rHold + 3.8, yH2 - 4.5, hz - 0.2],
+          [8.0, mmY(19.9), zPin],
           [mmX(7) + 0.8, mmY(20), -HALF_T - 0.55],
         ];
         addTubePath(battPosPts, rBatt, [0.94, 0.96, 0.98], 8);
         addTubePath([[mmX(7) + 0.8, mmY(20), -HALF_T - 0.55], [mmX(7), mmY(20), -HALF_T - 0.2]], rCore * 1.2, METAL_TIN, 6, { metal: 0.95 });
 
-        // 3. BATT- Black lead (0V GND): Top Holder (-) (+X) -> down edge -> 10T (BATT- pigtail!)
+        // 3. BATT- Black lead (0V GND): Top Holder (-) bent underside pin (+X) -> down edge -> 10T pigtail!
         const battNegPts = [
-          [rHold + 0.9, yH1, hz - 0.65],
-          [rHold + 2.5, yH1 - 2.5, hz - 0.85],
-          [rHold + 2.8, -4.5, hz - 0.85],
-          [rHold + 2.0, mmY(19.6), hz - 0.80],
+          [rHold - 0.7, yH1, zPin],
+          [rHold + 2.2, yH1 - 2.0, zPin],
+          [rHold + 2.8, -4.5, hz - 0.3],
+          [rHold + 2.0, mmY(19.6), zPin],
           [mmX(10) + 0.9, mmY(20), -HALF_T - 0.55],
         ];
         addTubePath(battNegPts, rBatt, [0.11, 0.13, 0.17], 8);
