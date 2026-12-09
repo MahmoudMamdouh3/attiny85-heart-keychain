@@ -119,6 +119,8 @@
     goalTy: 2.5,
     goalTz: 0,
     explode: 0,
+    ambientLight: 0.30, // 0.00 = Pitch Black -> 1.00 = Bright Daylight (default 30% Dim Room)
+    godRays: true,
     showHolders: true,
     showArmor: false,
     ghostPcb: false,
@@ -1394,6 +1396,9 @@
     const fsSrc = `
       precision mediump float;
       uniform vec3 uCamPos;
+      uniform float uAmbient;
+      uniform vec3 uLedPos[12];
+      uniform vec3 uLedCol[12];
       varying vec3 vNorm;
       varying vec3 vWorldPos;
       varying vec4 vCol;
@@ -1402,6 +1407,13 @@
         vec3 N = normalize(vNorm);
         vec3 V = normalize(uCamPos - vWorldPos);
         if (dot(N, V) < 0.0) N = -N;
+
+        // Environment studio lighting scaled smoothly by Room Light slider (0.04 moonlight -> 1.0 daylight)
+        float env = mix(0.045, 1.05, uAmbient);
+        float metal = vMat.y;
+        float shininess = mix(22.0, 68.0, metal);
+        float specStrength = mix(0.18, 0.78, metal);
+
         vec3 L1 = normalize(vec3(0.48, 0.68, 0.82));
         vec3 L2 = normalize(vec3(-0.62, -0.32, -0.78));
         vec3 L3 = normalize(vec3(0.10, -0.80, 0.45));
@@ -1410,17 +1422,47 @@
         float d3 = max(dot(N, L3), 0.0);
         vec3 H1 = normalize(L1 + V);
         vec3 H2 = normalize(L2 + V);
-        float metal = vMat.y;
-        float shininess = mix(22.0, 64.0, metal);
-        float specStrength = mix(0.18, 0.72, metal);
         float s1 = pow(max(dot(N, H1), 0.0), shininess) * specStrength;
         float s2 = pow(max(dot(N, H2), 0.0), shininess * 0.8) * specStrength * 0.55;
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * mix(0.14, 0.32, metal);
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.8) * mix(0.14, 0.34, metal) * mix(0.22, 1.0, uAmbient);
         vec3 specCol = mix(vec3(1.0), vCol.rgb * 1.15, metal * 0.65);
-        vec3 diffuse = vCol.rgb * (0.28 + d1 * 0.62 + d2 * 0.38 + d3 * 0.14);
-        vec3 lit = diffuse + specCol * (s1 + s2) + vec3(0.45, 0.70, 0.98) * rim;
-        vec3 finalCol = mix(lit, vCol.rgb * 1.18, clamp(vMat.x, 0.0, 1.0));
-        gl_FragColor = vec4(finalCol, vCol.a);
+
+        vec3 studioLit = vCol.rgb * (0.24 + d1 * 0.64 + d2 * 0.38 + d3 * 0.14) * env
+                       + specCol * (s1 + s2) * env
+                       + vec3(0.45, 0.70, 0.98) * rim;
+
+        // Real-time 12-LED dynamic point-light illumination (diffuse bounce + metallic specular glints!)
+        vec3 ledBounce = vec3(0.0);
+        float darkGain = mix(1.55, 0.75, uAmbient);
+        for (int i = 0; i < 12; i++) {
+          vec3 lc = uLedCol[i];
+          if (lc.r + lc.g + lc.b > 0.005) {
+            vec3 toL = uLedPos[i] - vWorldPos;
+            float dist = length(toL);
+            vec3 lDir = toL / max(dist, 0.25);
+            float att = 1.0 / (1.0 + 0.055 * dist + 0.015 * dist * dist);
+            float wrapDiff = max((dot(N, lDir) + 0.30) / 1.30, 0.0);
+            vec3 H = normalize(lDir + V);
+            float ledSpec = pow(max(dot(N, H), 0.0), mix(16.0, 64.0, metal)) * mix(0.22, 1.35, metal);
+            ledBounce += lc * att * (vCol.rgb * wrapDiff * 1.15 + specCol * ledSpec * 0.95) * darkGain;
+          }
+        }
+
+        vec3 lit = studioLit + ledBounce;
+
+        // Subsurface-scattered diffused LED dome shader (incandescent hot core + rich neon rim!)
+        float em = clamp(vMat.x, 0.0, 1.0);
+        if (em > 0.005) {
+          float core = pow(max(dot(N, V), 0.0), 1.35);
+          float domeGain = mix(1.65, 1.05, uAmbient);
+          vec3 hotCore = mix(vCol.rgb * 1.25, vec3(1.0, 0.93, 0.97) * 1.35, core * 0.52 * em);
+          vec3 domeGlow = mix(vCol.rgb * 1.15, hotCore, 0.75) * domeGain;
+          lit = mix(lit, domeGlow, em);
+        }
+
+        // Smooth cinema filmic highlight roll-off (preserves vivid neon saturation without harsh clipping)
+        vec3 mapped = lit / (vec3(1.0) + lit * 0.28) * 1.24;
+        gl_FragColor = vec4(clamp(mapped, 0.0, 1.0), vCol.a);
       }
     `;
 
@@ -1687,7 +1729,10 @@
       bF = Math.max(0.05, (vRail - 3.0) / 0.7);
       gF = Math.max(0.15, (vRail - 2.9) / 0.8);
     }
-    const vis = Math.min(1, Math.pow(col.a, 0.50));
+    // Logarithmic human-eye response + realistic dark-room eye adaptation!
+    const darkness = 1.0 - worldState.ambientLight;
+    const perceptual = Math.pow(col.a, 0.38);
+    const vis = Math.min(1, perceptual * (0.76 + darkness * 0.54));
     const lr = col.r / 255;
     const lg = (col.g * gF) / 255;
     const lb = (col.b * bF) / 255;
@@ -1701,6 +1746,41 @@
       vis,
       brownout: false,
     };
+  }
+
+  // Pack all active 3D LED point lights for real-time PBR bounce & volumetric god rays
+  const glLedPosUniform = new Float32Array(12 * 3);
+  const glLedColUniform = new Float32Array(12 * 3);
+
+  function computeActiveLedLights(unlit) {
+    glLedPosUniform.fill(0);
+    glLedColUniform.fill(0);
+    const activeLights = [];
+    const visStage = getStageVisibility();
+    if (!visStage.frontLeds || unlit || !Sim.state.powerOn) return activeLights;
+
+    for (let i = 0; i < ledAnchors.length && i < 12; i++) {
+      const a = ledAnchors[i];
+      const lc = computeLiveLedRgb(a.idx, unlit);
+      if (lc.vis <= 0.015 || lc.brownout) continue;
+      const o = i * 3;
+      glLedPosUniform[o]     = a.x;
+      glLedPosUniform[o + 1] = a.y;
+      glLedPosUniform[o + 2] = a.z;
+      const pwr = lc.vis * 1.45;
+      glLedColUniform[o]     = (lc.rawR / 255) * pwr;
+      glLedColUniform[o + 1] = (lc.rawG / 255) * pwr;
+      glLedColUniform[o + 2] = (lc.rawB / 255) * pwr;
+      activeLights.push({
+        x: a.x, y: a.y, z: a.z, topZ: a.topZ,
+        r: (lc.rawR / 255) * pwr,
+        g: (lc.rawG / 255) * pwr,
+        b: (lc.rawB / 255) * pwr,
+        rawR: lc.rawR, rawG: lc.rawG, rawB: lc.rawB,
+        vis: lc.vis,
+      });
+    }
+    return activeLights;
   }
 
   function drawWebGLBuffer(buf, count) {
@@ -1718,15 +1798,19 @@
     gl.drawArrays(gl.TRIANGLES, 0, count);
   }
 
-  function renderWebGL(unlit) {
+  function renderWebGL(unlit, activeLights) {
+    const amb = worldState.ambientLight;
     gl.viewport(0, 0, mainCanvas.width, mainCanvas.height);
-    gl.clearColor(0.015, 0.024, 0.055, 1.0);
+    gl.clearColor(0.004 + amb * 0.045, 0.006 + amb * 0.068, 0.014 + amb * 0.115, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.useProgram(glProg);
     gl.uniformMatrix4fv(gl.getUniformLocation(glProg, 'uMvp'), false, mvpMat);
     gl.uniform3fv(gl.getUniformLocation(glProg, 'uCamPos'), camPos);
+    gl.uniform1f(gl.getUniformLocation(glProg, 'uAmbient'), amb);
+    gl.uniform3fv(gl.getUniformLocation(glProg, 'uLedPos'), glLedPosUniform);
+    gl.uniform3fv(gl.getUniformLocation(glProg, 'uLedCol'), glLedColUniform);
 
     if (glDynamicLeds.length > 0 && glLedData) {
       let o = 0;
@@ -1737,7 +1821,7 @@
           glLedData[o + 6] = c.r;
           glLedData[o + 7] = c.g;
           glLedData[o + 8] = c.b;
-          glLedData[o + 10] = c.vis * 0.90;
+          glLedData[o + 10] = c.vis * 0.96;
           o += 12;
         }
       }
@@ -1755,7 +1839,7 @@
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
-      const silkAlpha = worldState.ghostPcb ? 0.45 : 1.0;
+      const silkAlpha = (worldState.ghostPcb ? 0.45 : 1.0) * (0.24 + 0.76 * amb);
       if (camPos[2] >= -2 || worldState.ghostPcb) {
         drawSilkscreenQuad(glBufSilkFront, glTexSilkFront, silkAlpha);
       }
@@ -1778,21 +1862,27 @@
   }
 
   // -------------------------------------------------------------------------
-  // CANVAS 2D SOFTWARE 3D FALLBACK (PBR/BLINN-PHONG LIGHTING + DEPTH SORT)
+  // CANVAS 2D SOFTWARE 3D FALLBACK (PBR + REAL-TIME LED BOUNCE LIGHTING)
   // -------------------------------------------------------------------------
-  function renderCanvas2D(unlit) {
+  function renderCanvas2D(unlit, activeLights) {
     const ctx = ctx2d;
     const dpr = mainCanvas.width / Math.max(1, vpW);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    const amb = worldState.ambientLight;
+    const env = 0.06 + amb * 0.98;
+    const darkGain = 1.45 - amb * 0.65;
+
+    const bgC0 = `rgb(${Math.round(3 + amb * 24)},${Math.round(5 + amb * 36)},${Math.round(12 + amb * 62)})`;
+    const bgC1 = `rgb(${Math.round(1 + amb * 10)},${Math.round(2 + amb * 16)},${Math.round(5 + amb * 28)})`;
     const bg = ctx.createRadialGradient(vpW * 0.5, vpH * 0.45, 20, vpW * 0.5, vpH * 0.5, Math.max(vpW, vpH) * 0.72);
-    bg.addColorStop(0, '#0d1526');
-    bg.addColorStop(1, '#04070f');
+    bg.addColorStop(0, bgC0);
+    bg.addColorStop(1, bgC1);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, vpW, vpH);
 
     // Subtle 10 mm workbench floor reference grid
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.08)';
+    ctx.strokeStyle = `rgba(56, 189, 248, ${(0.025 + amb * 0.08).toFixed(3)})`;
     ctx.lineWidth = 1;
     const gy = -36;
     for (let g = -40; g <= 40; g += 10) {
@@ -1809,6 +1899,7 @@
     const L1 = norm3(0.48, 0.68, 0.82);
     const L2 = norm3(-0.62, -0.32, -0.78);
     const all = [];
+    const nLights = activeLights ? activeLights.length : 0;
 
     const collect = (tris) => {
       for (let i = 0; i < tris.length; i++) {
@@ -1823,24 +1914,56 @@
         let r = t.r, g = t.g, b = t.b, em = t.em;
         if (t.ledIdx >= 0) {
           const lc = computeLiveLedRgb(t.ledIdx, unlit);
-          r = lc.r; g = lc.g; b = lc.b; em = lc.vis * 0.90;
+          r = lc.r; g = lc.g; b = lc.b; em = lc.vis * 0.96;
         }
         const mx = (t.ax + t.bx + t.cx) / 3;
         const my = (t.ay + t.by + t.cy) / 3;
         const mz = (t.az + t.bz + t.cz) / 3;
         let nx = t.nx, ny = t.ny, nz = t.nz;
         const [vx, vy, vz] = norm3(camPos[0] - mx, camPos[1] - my, camPos[2] - mz);
-        if (nx * vx + ny * vy + nz * vz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        const ndotv = nx * vx + ny * vy + nz * vz;
+        if (ndotv < 0) { nx = -nx; ny = -ny; nz = -nz; }
         const d1 = Math.max(0, nx * L1[0] + ny * L1[1] + nz * L1[2]);
         const d2 = Math.max(0, nx * L2[0] + ny * L2[1] + nz * L2[2]);
         const [hx, hy, hz] = norm3(L1[0] + vx, L1[1] + vy, L1[2] + vz);
         const ndoth = Math.max(0, nx * hx + ny * hy + nz * hz);
-        const spec = Math.pow(ndoth, 18 + t.metal * 36) * (0.15 + t.metal * 0.55);
-        const shade = 0.28 + d1 * 0.62 + d2 * 0.38;
+        const spec = Math.pow(ndoth, 18 + t.metal * 36) * (0.15 + t.metal * 0.55) * env;
+        const shade = (0.26 + d1 * 0.62 + d2 * 0.38) * env;
+
+        let lr = r * shade + spec;
+        let lg = g * shade + spec;
+        let lb = b * shade + spec;
+
+        // Real-time bounce light from active LEDs onto nearby PCB, silver pads & legs!
+        if (nLights > 0 && em < 0.5 && mz > -1.0) {
+          for (let li = 0; li < nLights; li++) {
+            const lt = activeLights[li];
+            const dx = lt.x - mx, dy = lt.y - my, dz = lt.z - mz;
+            const d2sq = dx * dx + dy * dy + dz * dz;
+            if (d2sq > 340) continue;
+            const att = (1.0 / (1.0 + 0.022 * d2sq)) * darkGain;
+            const bounce = (0.55 + t.metal * 0.75) * att;
+            lr += lt.r * (r * 0.75 + 0.28) * bounce;
+            lg += lt.g * (g * 0.75 + 0.28) * bounce;
+            lb += lt.b * (b * 0.75 + 0.28) * bounce;
+          }
+        }
+
         const mixEm = Math.min(1, Math.max(0, em));
-        const fr = Math.min(255, Math.round(((r * shade + spec) * (1 - mixEm) + r * 1.15 * mixEm) * 255));
-        const fg = Math.min(255, Math.round(((g * shade + spec) * (1 - mixEm) + g * 1.15 * mixEm) * 255));
-        const fb = Math.min(255, Math.round(((b * shade + spec) * (1 - mixEm) + b * 1.15 * mixEm) * 255));
+        if (mixEm > 0.01) {
+          const core = Math.pow(Math.abs(ndotv), 1.35) * 0.45 * mixEm;
+          const gain = 1.48 - amb * 0.35;
+          const er = (r * (1 - core) + 1.0 * core) * gain;
+          const eg = (g * (1 - core) + 0.94 * core) * gain;
+          const eb = (b * (1 - core) + 0.98 * core) * gain;
+          lr = lr * (1 - mixEm) + er * mixEm;
+          lg = lg * (1 - mixEm) + eg * mixEm;
+          lb = lb * (1 - mixEm) + eb * mixEm;
+        }
+
+        const fr = Math.min(255, Math.round((lr / (1 + lr * 0.26) * 1.22) * 255));
+        const fg = Math.min(255, Math.round((lg / (1 + lg * 0.26) * 1.22) * 255));
+        const fb = Math.min(255, Math.round((lb / (1 + lb * 0.26) * 1.22) * 255));
 
         all.push({
           ax: pa.sx, ay: pa.sy, bx: pb.sx, by: pb.sy, cx: pc.sx, cy: pc.sy,
@@ -1880,24 +2003,125 @@
     const frontFacing = camPos[2] >= -4 || worldState.ghostPcb || worldState.explode > 0.12;
     const backFacing  = camPos[2] <= 4  || worldState.ghostPcb || worldState.explode > 0.12;
 
-    // 1. Live additive LED glow halos
+    // 1. CINEMA MULTI-STAGE OPTICAL BLOOM + VOLUMETRIC 3D GOD RAYS!
     if (vis.frontLeds && frontFacing && !unlit && state.powerOn) {
+      const darkness = 1.0 - worldState.ambientLight;
+      const bloomGain = 0.30 + darkness * 1.05; // Crisp in Daylight, breathtaking atmospheric bloom in Dark!
+      const rayGain   = worldState.godRays ? (0.16 + darkness * 0.95) : 0;
+      const pHeartC   = projectPoint(0, 2.5, HALF_T + 5.0);
+
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+
+      // Stage 1A: Wide atmospheric heart aura cloud in dim/dark rooms
+      if (pHeartC.visible && darkness > 0.12) {
+        let sumR = 0, sumG = 0, sumB = 0, sumV = 0;
+        for (let i = 0; i < ledAnchors.length; i++) {
+          const lc = computeLiveLedRgb(ledAnchors[i].idx, unlit);
+          if (lc.vis > 0.02 && !lc.brownout) {
+            sumR += lc.rawR * lc.vis; sumG += lc.rawG * lc.vis; sumB += lc.rawB * lc.vis; sumV += lc.vis;
+          }
+        }
+        if (sumV > 0.05) {
+          const ar = Math.round(sumR / sumV), ag = Math.round(sumG / sumV), ab = Math.round(sumB / sumV);
+          const avgV = Math.min(1, sumV / Math.max(1, ledAnchors.length));
+          const mistR = Math.max(70, Math.min(vpW * 0.62, pHeartC.scale * 34.0));
+          const mistG = ctx.createRadialGradient(pHeartC.sx, pHeartC.sy, mistR * 0.06, pHeartC.sx, pHeartC.sy, mistR);
+          mistG.addColorStop(0,   `rgba(${ar},${ag},${ab},${(avgV * darkness * 0.24).toFixed(3)})`);
+          mistG.addColorStop(0.5, `rgba(${ar},${ag},${ab},${(avgV * darkness * 0.09).toFixed(3)})`);
+          mistG.addColorStop(1,   'rgba(0,0,0,0)');
+          ctx.fillStyle = mistG;
+          ctx.beginPath();
+          ctx.arc(pHeartC.sx, pHeartC.sy, mistR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Stage 1B: Per-LED Volumetric 3D God-Ray Cones + 6-Point Optical Starbursts + 3-Layer Bloom
       for (let i = 0; i < ledAnchors.length; i++) {
         const a = ledAnchors[i];
         const lc = computeLiveLedRgb(a.idx, unlit);
         if (lc.vis <= 0.02 || lc.brownout) continue;
         const p = projectPoint(a.x, a.y, a.z);
         if (!p.visible) continue;
-        const rad = Math.max(10, Math.min(110, p.scale * 5.2));
-        const g = ctx.createRadialGradient(p.sx, p.sy, 1, p.sx, p.sy, rad);
-        g.addColorStop(0, `rgba(${lc.rawR},${lc.rawG},${lc.rawB},${(lc.vis * 0.50).toFixed(3)})`);
-        g.addColorStop(0.45, `rgba(${lc.rawR},${lc.rawG},${lc.rawB},${(lc.vis * 0.20).toFixed(3)})`);
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
+
+        const v = lc.vis;
+        const rgbStr = `${lc.rawR},${lc.rawG},${lc.rawB}`;
+
+        // Volumetric 3D God-Ray Shaft projecting forward (+Z) & radially outward from each LED dome!
+        if (rayGain > 0.02 && v > 0.08) {
+          const radLen = Math.hypot(a.x, a.y - 2.5) || 1;
+          const dirX = (a.x / radLen) * 10.5;
+          const dirY = ((a.y - 2.5) / radLen) * 10.5;
+          const pTip = projectPoint(a.x + dirX, a.y + dirY, a.topZ + 22.0);
+          if (pTip.visible) {
+            const dx = pTip.sx - p.sx;
+            const dy = pTip.sy - p.sy;
+            const screenLen = Math.hypot(dx, dy);
+            if (screenLen > 8) {
+              const nx = -dy / screenLen;
+              const ny =  dx / screenLen;
+              const wBase = Math.max(3.5, p.scale * 2.1);
+              const wTip  = Math.max(18,  p.scale * 9.5);
+              const shaftG = ctx.createLinearGradient(p.sx, p.sy, pTip.sx, pTip.sy);
+              shaftG.addColorStop(0,    `rgba(255,240,248,${(v * rayGain * 0.24).toFixed(3)})`);
+              shaftG.addColorStop(0.18, `rgba(${rgbStr},${(v * rayGain * 0.22).toFixed(3)})`);
+              shaftG.addColorStop(0.62, `rgba(${rgbStr},${(v * rayGain * 0.075).toFixed(3)})`);
+              shaftG.addColorStop(1,    'rgba(0,0,0,0)');
+              ctx.fillStyle = shaftG;
+              ctx.beginPath();
+              ctx.moveTo(p.sx - nx * wBase, p.sy - ny * wBase);
+              ctx.lineTo(p.sx + nx * wBase, p.sy + ny * wBase);
+              ctx.lineTo(pTip.sx + nx * wTip, pTip.sy + ny * wTip);
+              ctx.lineTo(pTip.sx - nx * wTip, pTip.sy - ny * wTip);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+
+          // Subtle 6-point cinema lens diffraction spikes on bright LEDs
+          if (v > 0.22) {
+            const spikeLen = Math.max(14, Math.min(95, p.scale * (5.2 + v * 5.8) * (0.45 + darkness * 0.75)));
+            for (let sp = 0; sp < 3; sp++) {
+              const ang = (sp * Math.PI) / 3 + 0.26;
+              const ca = Math.cos(ang) * spikeLen;
+              const sa = Math.sin(ang) * spikeLen;
+              const sg = ctx.createLinearGradient(p.sx - ca, p.sy - sa, p.sx + ca, p.sy + sa);
+              sg.addColorStop(0,   'rgba(0,0,0,0)');
+              sg.addColorStop(0.42, `rgba(${rgbStr},${(v * rayGain * 0.24).toFixed(3)})`);
+              sg.addColorStop(0.50, `rgba(255,245,252,${(v * rayGain * 0.34).toFixed(3)})`);
+              sg.addColorStop(0.58, `rgba(${rgbStr},${(v * rayGain * 0.24).toFixed(3)})`);
+              sg.addColorStop(1,   'rgba(0,0,0,0)');
+              ctx.strokeStyle = sg;
+              ctx.lineWidth = Math.max(1.0, Math.min(2.6, p.scale * 0.24));
+              ctx.beginPath();
+              ctx.moveTo(p.sx - ca, p.sy - sa);
+              ctx.lineTo(p.sx + ca, p.sy + sa);
+              ctx.stroke();
+            }
+          }
+        }
+
+        // Layer 1: Wide diffused atmospheric halo
+        const rWide = Math.max(18, Math.min(180, p.scale * (7.5 + darkness * 6.5)));
+        const gWide = ctx.createRadialGradient(p.sx, p.sy, 1, p.sx, p.sy, rWide);
+        gWide.addColorStop(0,    `rgba(${rgbStr},${Math.min(0.68, v * bloomGain * 0.42).toFixed(3)})`);
+        gWide.addColorStop(0.38, `rgba(${rgbStr},${Math.min(0.34, v * bloomGain * 0.18).toFixed(3)})`);
+        gWide.addColorStop(1,    'rgba(0,0,0,0)');
+        ctx.fillStyle = gWide;
         ctx.beginPath();
-        ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+        ctx.arc(p.sx, p.sy, rWide, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Layer 2: Tight intense corona + incandescent white-pink die core
+        const rCore = Math.max(6, Math.min(54, p.scale * 3.1));
+        const gCore = ctx.createRadialGradient(p.sx, p.sy, 0.5, p.sx, p.sy, rCore);
+        gCore.addColorStop(0,    `rgba(255,246,252,${Math.min(0.88, v * bloomGain * 0.62).toFixed(3)})`);
+        gCore.addColorStop(0.35, `rgba(${rgbStr},${Math.min(0.75, v * bloomGain * 0.52).toFixed(3)})`);
+        gCore.addColorStop(1,    'rgba(0,0,0,0)');
+        ctx.fillStyle = gCore;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, rCore, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
@@ -2448,10 +2672,38 @@
     document.getElementById('btnWorldZoomOut').addEventListener('click', () => {
       worldState.goalDist = Math.min(180, worldState.goalDist * 1.28);
     });
+    const fmtAmbientLabel = (pct) => {
+      if (pct <= 5)  return `${pct}% · Pitch Dark`;
+      if (pct <= 22) return `${pct}% · Night`;
+      if (pct <= 45) return `${pct}% · Dim`;
+      if (pct <= 75) return `${pct}% · Indoor`;
+      return `${pct}% · Daylight`;
+    };
+    const ambSlider = document.getElementById('sliderWorldAmbient');
+    if (ambSlider) {
+      ambSlider.addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        worldState.ambientLight = v / 100;
+        const lbl = document.getElementById('valWorldAmbient');
+        if (lbl) lbl.textContent = fmtAmbientLabel(v);
+      });
+    }
+    const godRayCb = document.getElementById('toggleWorldGodRays');
+    if (godRayCb) {
+      godRayCb.addEventListener('change', (e) => {
+        worldState.godRays = e.target.checked;
+      });
+    }
     document.getElementById('btnWorldReset').addEventListener('click', () => {
       worldState.explode = 0;
       document.getElementById('sliderWorldExplode').value = '0';
       document.getElementById('valWorldExplode').textContent = '0%';
+      worldState.ambientLight = 0.30;
+      if (ambSlider) ambSlider.value = '30';
+      const ambLbl = document.getElementById('valWorldAmbient');
+      if (ambLbl) ambLbl.textContent = fmtAmbientLabel(30);
+      worldState.godRays = true;
+      if (godRayCb) godRayCb.checked = true;
       worldState.autoSpin = false;
       document.getElementById('toggleWorldSpin').checked = false;
       setPreset('iso');
@@ -2542,10 +2794,11 @@
     updateCameraMatrices();
 
     const unlit = getStageVisibility().unlitLeds;
+    const activeLights = computeActiveLedLights(unlit);
     if (gl) {
-      renderWebGL(unlit);
+      renderWebGL(unlit, activeLights);
     } else if (ctx2d) {
-      renderCanvas2D(unlit);
+      renderCanvas2D(unlit, activeLights);
     }
     renderHud(unlit);
   }
