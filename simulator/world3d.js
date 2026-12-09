@@ -155,9 +155,14 @@
   // WebGL resources
   let gl = null;
   let glProg = null;
+  let glSilkProg = null;
   let glBufOpaque = null;
   let glBufTrans = null;
   let glBufLed = null;
+  let glBufSilkFront = null;
+  let glBufSilkBack = null;
+  let glTexSilkFront = null;
+  let glTexSilkBack = null;
   let glCountOpaque = 0;
   let glCountTrans = 0;
   let glDynamicLeds = [];
@@ -1425,7 +1430,191 @@
     glBufOpaque = gl.createBuffer();
     glBufTrans  = gl.createBuffer();
     glBufLed    = gl.createBuffer();
+
+    // Dedicated textured-quad shader for razor-sharp, Z-buffered PCB silkscreen (Front & Back!)
+    const silkVsSrc = `
+      attribute vec3 aPos;
+      attribute vec2 aUv;
+      uniform mat4 uMvp;
+      varying vec2 vUv;
+      void main() {
+        gl_Position = uMvp * vec4(aPos, 1.0);
+        vUv = aUv;
+      }
+    `;
+    const silkFsSrc = `
+      precision mediump float;
+      uniform sampler2D uTex;
+      uniform float uAlpha;
+      varying vec2 vUv;
+      void main() {
+        vec4 c = texture2D(uTex, vUv);
+        if (c.a < 0.04) discard;
+        gl_FragColor = vec4(c.rgb, c.a * uAlpha);
+      }
+    `;
+    const sVs = compile(gl.VERTEX_SHADER, silkVsSrc);
+    const sFs = compile(gl.FRAGMENT_SHADER, silkFsSrc);
+    if (sVs && sFs) {
+      glSilkProg = gl.createProgram();
+      gl.attachShader(glSilkProg, sVs);
+      gl.attachShader(glSilkProg, sFs);
+      gl.linkProgram(glSilkProg);
+      if (!gl.getProgramParameter(glSilkProg, gl.LINK_STATUS)) {
+        glSilkProg = null;
+      } else {
+        initSilkscreenTextures();
+      }
+    }
     return true;
+  }
+
+  function makeSilkscreenCanvas(isBackFace) {
+    const W = 1024;
+    const H = 2048; // Power-of-two for WebGL 1.0 mipmaps!
+    const yAspect = (H / SPECS.BOARD_H) / (W / SPECS.BOARD_W); // 4/3 -> keeps text 1:1 undistorted on 40x60 mm!
+    const cv = document.createElement('canvas');
+    cv.width = W;
+    cv.height = H;
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, W, H);
+
+    const toPxX = (xMm) => isBackFace
+      ? ((SPECS.BOARD_W / 2 - xMm) / SPECS.BOARD_W) * W
+      : ((xMm + SPECS.BOARD_W / 2) / SPECS.BOARD_W) * W;
+    const toPxY = (yMm) => ((SPECS.BOARD_H / 2 - yMm) / SPECS.BOARD_H) * H;
+
+    // Subtle FR-4 woven fiberglass texture lines on the solder mask
+    c.strokeStyle = 'rgba(52, 211, 153, 0.07)';
+    c.lineWidth = 1.5;
+    for (let x = 0; x < W; x += 24) {
+      c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke();
+    }
+    for (let y = 0; y < H; y += 32) {
+      c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+    }
+    // Crisp factory silkscreen perimeter frame
+    c.strokeStyle = 'rgba(209, 250, 229, 0.22)';
+    c.lineWidth = 3;
+    c.strokeRect(10, 14, W - 20, H - 28);
+
+    const drawText = (txt, xMm, yMm, sizeMm, color, rotRad = 0) => {
+      const px = toPxX(xMm);
+      const py = toPxY(yMm);
+      const fontPx = sizeMm * (W / SPECS.BOARD_W);
+      c.save();
+      c.translate(px, py);
+      c.scale(1, yAspect);
+      if (rotRad) c.rotate(rotRad);
+      c.font = `700 ${fontPx.toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+      c.fillStyle = color;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(txt, 0, 0);
+      c.restore();
+    };
+
+    const silkWhite = 'rgba(236, 253, 245, 0.94)';
+    const silkBackPrint = 'rgba(254, 240, 138, 0.94)';
+
+    // Column numbers 01..14 along top & bottom edges (just inside oval edge pads, matching photos!)
+    for (let col = 1; col <= 14; col++) {
+      const xMm = mmX(col);
+      const label = Sim.fmtCol(col);
+      drawText(label, xMm,  25.62, 1.15, silkWhite);
+      drawText(label, xMm, -25.68, 1.15, silkWhite);
+    }
+
+    if (!isBackFace) {
+      // FRONT FACE: A->T top-to-bottom along both left & right edges
+      for (let row = 1; row <= 20; row++) {
+        const yMm = mmY(row);
+        const ch = Sim.fmtRow(row);
+        drawText(ch, -18.42, yMm, 1.25, silkWhite);
+        drawText(ch,  18.42, yMm, 1.25, silkWhite);
+      }
+    } else {
+      // BACK FACE (exact PY-4cm*6cm 2.54MM 22402A-18 dx):
+      // Left edge (+X side in Back view): printed rows T(top) -> A(bottom)!
+      for (let row = 1; row <= 20; row++) {
+        const yMm = mmY(row);
+        const ch = Sim.fmtBackRow(row);
+        drawText(ch, 18.42, yMm, 1.25, silkBackPrint);
+      }
+      // Right edge (-X side in Back view): exact factory model text!
+      drawText('PY-4cm*6cm  2.54MM  22402A-18  dx', -18.45, 0, 1.38, 'rgba(220, 252, 231, 0.84)', -Math.PI / 2);
+    }
+
+    return cv;
+  }
+
+  function createWebGLTex(canvasEl) {
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvasEl);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return tex;
+  }
+
+  function initSilkscreenTextures() {
+    glTexSilkFront = createWebGLTex(makeSilkscreenCanvas(false));
+    glTexSilkBack  = createWebGLTex(makeSilkscreenCanvas(true));
+
+    const hw = SPECS.BOARD_W / 2, hh = SPECS.BOARD_H / 2;
+    const zF = HALF_T + 0.014;
+    const zB = -HALF_T - 0.014;
+
+    // Front quad: (-hw,+hh)->(0,0), (+hw,+hh)->(1,0), (+hw,-hh)->(1,1), (-hw,-hh)->(0,1)
+    const frontVerts = new Float32Array([
+      -hw,  hh, zF, 0, 0,
+       hw,  hh, zF, 1, 0,
+       hw, -hh, zF, 1, 1,
+      -hw,  hh, zF, 0, 0,
+       hw, -hh, zF, 1, 1,
+      -hw, -hh, zF, 0, 1,
+    ]);
+    // Back quad (viewed from -Z: +hw is LEFT -> u=0, -hw is RIGHT -> u=1):
+    const backVerts = new Float32Array([
+       hw,  hh, zB, 0, 0,
+      -hw,  hh, zB, 1, 0,
+      -hw, -hh, zB, 1, 1,
+       hw,  hh, zB, 0, 0,
+      -hw, -hh, zB, 1, 1,
+       hw, -hh, zB, 0, 1,
+    ]);
+
+    glBufSilkFront = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBufSilkFront);
+    gl.bufferData(gl.ARRAY_BUFFER, frontVerts, gl.STATIC_DRAW);
+
+    glBufSilkBack = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, glBufSilkBack);
+    gl.bufferData(gl.ARRAY_BUFFER, backVerts, gl.STATIC_DRAW);
+  }
+
+  function drawSilkscreenQuad(buf, tex, alpha) {
+    if (!glSilkProg || !buf || !tex) return;
+    gl.useProgram(glSilkProg);
+    gl.uniformMatrix4fv(gl.getUniformLocation(glSilkProg, 'uMvp'), false, mvpMat);
+    gl.uniform1f(gl.getUniformLocation(glSilkProg, 'uAlpha'), alpha);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(gl.getUniformLocation(glSilkProg, 'uTex'), 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    const aPos = gl.getAttribLocation(glSilkProg, 'aPos');
+    const aUv  = gl.getAttribLocation(glSilkProg, 'aUv');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 5 * 4, 0);
+    gl.enableVertexAttribArray(aUv);
+    gl.vertexAttribPointer(aUv,  2, gl.FLOAT, false, 5 * 4, 3 * 4);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.disableVertexAttribArray(aPos);
+    gl.disableVertexAttribArray(aUv);
   }
 
   function packTriangles(tris) {
@@ -1546,6 +1735,23 @@
     gl.depthMask(true);
     drawWebGLBuffer(glBufOpaque, glCountOpaque);
     drawWebGLBuffer(glBufLed, glDynamicLeds.length * 3);
+
+    // Draw razor-sharp Z-buffered PCB silkscreen directly onto Front & Back faces!
+    if (glSilkProg) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
+      const silkAlpha = worldState.ghostPcb ? 0.45 : 1.0;
+      if (camPos[2] >= -2 || worldState.ghostPcb) {
+        drawSilkscreenQuad(glBufSilkFront, glTexSilkFront, silkAlpha);
+      }
+      if (camPos[2] <= 2 || worldState.ghostPcb) {
+        drawSilkscreenQuad(glBufSilkBack, glTexSilkBack, silkAlpha);
+      }
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+      gl.useProgram(glProg);
+    }
 
     if (glCountTrans > 0) {
       gl.enable(gl.BLEND);
@@ -1683,6 +1889,81 @@
       ctx.restore();
     }
 
+    // 1b. Perfboard Silkscreen Helper:
+    // - On Back view (always, WebGL + Canvas2D): cyan REF (A->T) column outside left edge matching 2D Back view!
+    // - On Canvas2D fallback (!gl): also draw projected silkscreen numbers (01..14, A..T / T..A, PY-4cm*6cm)!
+    {
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (camPos[2] < -2) {
+        for (let r = 1; r <= 20; r++) {
+          const pRef = projectPoint(SPECS.BOARD_W / 2 + 1.85, mmY(r), -HALF_T);
+          if (!pRef.visible || pRef.scale < 2.2) continue;
+          const fs = Math.max(7, Math.min(13, pRef.scale * 1.15));
+          ctx.font = `700 ${fs.toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.92)';
+          ctx.fillText(Sim.fmtRow(r), pRef.sx, pRef.sy);
+        }
+        const pHdr = projectPoint(SPECS.BOARD_W / 2 + 1.85, 25.8, -HALF_T);
+        if (pHdr.visible && pHdr.scale >= 2.2) {
+          ctx.font = `700 ${Math.max(6.5, Math.min(10, pHdr.scale * 0.85)).toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.88)';
+          ctx.fillText('REF', pHdr.sx, pHdr.sy);
+        }
+      }
+      if (!gl) {
+        const showBack = camPos[2] < 0;
+        const zSilk = showBack ? (-HALF_T - 0.05) : (HALF_T + 0.05);
+        for (let c = 1; c <= 14; c++) {
+          [25.62, -25.68].forEach(yPos => {
+            const p = projectPoint(mmX(c), yPos, zSilk);
+            if (!p.visible || p.scale < 2.2) return;
+            const fs = Math.max(6.5, Math.min(12, p.scale * 1.0));
+            ctx.font = `700 ${fs.toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+            ctx.fillStyle = 'rgba(236, 253, 245, 0.90)';
+            ctx.fillText(Sim.fmtCol(c), p.sx, p.sy);
+          });
+        }
+        for (let r = 1; r <= 20; r++) {
+          const yPos = mmY(r);
+          if (!showBack) {
+            [-18.42, 18.42].forEach(xPos => {
+              const p = projectPoint(xPos, yPos, zSilk);
+              if (!p.visible || p.scale < 2.2) return;
+              ctx.font = `700 ${Math.max(6.5, Math.min(12, p.scale * 1.05)).toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+              ctx.fillStyle = 'rgba(236, 253, 245, 0.90)';
+              ctx.fillText(Sim.fmtRow(r), p.sx, p.sy);
+            });
+          } else {
+            const p = projectPoint(18.42, yPos, zSilk);
+            if (p.visible && p.scale >= 2.2) {
+              ctx.font = `700 ${Math.max(6.5, Math.min(12, p.scale * 1.05)).toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+              ctx.fillStyle = 'rgba(254, 240, 138, 0.92)';
+              ctx.fillText(Sim.fmtBackRow(r), p.sx, p.sy);
+            }
+          }
+        }
+        if (showBack) {
+          const pTop = projectPoint(-18.45, 10, zSilk);
+          const pBot = projectPoint(-18.45, -10, zSilk);
+          if (pTop.visible && pBot.visible && pTop.scale >= 2.5) {
+            const mx = (pTop.sx + pBot.sx) / 2;
+            const my = (pTop.sy + pBot.sy) / 2;
+            const ang = Math.atan2(pTop.sy - pBot.sy, pTop.sx - pBot.sx);
+            ctx.save();
+            ctx.translate(mx, my);
+            ctx.rotate(ang);
+            ctx.font = `700 ${Math.max(7, Math.min(12, pTop.scale * 1.05)).toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+            ctx.fillStyle = 'rgba(220, 252, 231, 0.80)';
+            ctx.fillText('PY-4cm*6cm  2.54MM  22402A-18  dx', 0, 0);
+            ctx.restore();
+          }
+        }
+      }
+      ctx.restore();
+    }
+
     // 2. Floating LED Indices
     if (vis.frontLeds && state.showLedNumbers) {
       ctx.font = '700 10px "JetBrains Mono", ui-monospace, monospace';
@@ -1705,16 +1986,17 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     if (vis.backParts && backFacing) {
-      const icZ = -HALF_T - worldState.explode * 19.0 - 7.55;
+      const chipInserted = vis.stepId >= 18;
+      const icZ = chipInserted ? (-HALF_T - worldState.explode * 19.0 - 7.55) : (-HALF_T - worldState.explode * 10.5 - 4.55);
       const pIc = projectPoint((mmX(6) + mmX(9)) / 2, (mmY(9) + mmY(12)) / 2, icZ);
       if (pIc.visible && pIc.scale > 4.2) {
-        ctx.font = `700 ${Math.min(13, Math.max(8, Math.round(pIc.scale * 1.1)))}px "JetBrains Mono", ui-monospace, monospace`;
-        ctx.fillStyle = 'rgba(226, 232, 240, 0.88)';
-        ctx.fillText('ATtiny85', pIc.sx, pIc.sy - 4);
+        ctx.font = `700 ${Math.min(13, Math.max(8, Math.round(pIc.scale * (chipInserted ? 1.1 : 0.85))))}px "JetBrains Mono", ui-monospace, monospace`;
+        ctx.fillStyle = chipInserted ? 'rgba(226, 232, 240, 0.88)' : 'rgba(251, 191, 36, 0.90)';
+        ctx.fillText(chipInserted ? 'ATtiny85' : 'EMPTY SOCKET', pIc.sx, pIc.sy - 4);
         if (pIc.scale > 8.5) {
           ctx.font = '600 8px "JetBrains Mono", ui-monospace, monospace';
-          ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
-          ctx.fillText('20PU · DIP-8', pIc.sx, pIc.sy + 8);
+          ctx.fillStyle = chipInserted ? 'rgba(148, 163, 184, 0.85)' : 'rgba(52, 211, 153, 0.88)';
+          ctx.fillText(chipInserted ? '20PU · DIP-8' : 'NOTCH → RIGHT', pIc.sx, pIc.sy + 8);
         }
       }
       if (vis.holders && state.powerSource !== 'usb_lipo') {
@@ -1998,12 +2280,17 @@
     const rect = wrap.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    vpW = Math.round(rect.width);
-    vpH = Math.round(rect.height);
-    mainCanvas.width = Math.round(vpW * dpr);
-    mainCanvas.height = Math.round(vpH * dpr);
-    hudCanvas.width = Math.round(vpW * dpr);
-    hudCanvas.height = Math.round(vpH * dpr);
+    const nw = Math.round(rect.width);
+    const nh = Math.round(rect.height);
+    const cw = Math.round(nw * dpr);
+    const ch = Math.round(nh * dpr);
+    if (vpW === nw && vpH === nh && mainCanvas.width === cw && mainCanvas.height === ch) return;
+    vpW = nw;
+    vpH = nh;
+    mainCanvas.width = cw;
+    mainCanvas.height = ch;
+    hudCanvas.width = cw;
+    hudCanvas.height = ch;
   }
 
   function initWorld3D() {
