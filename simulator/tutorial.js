@@ -551,7 +551,7 @@
       // ── STEP 20 ──
       {
         id: 20,
-        title: 'Step 20 — Prep & Mount CR2032 Holders, Series Wire & Power On!',
+        title: 'Step 20 — Prep & Mount CR2032 Holders, Series Wire & Live Test',
         side: 'back',
         completeStep: true,
         holes: [
@@ -573,15 +573,45 @@
   <li><strong>Top Holder (<code>Rows A–H</code>):</strong> Rectangular <code>+</code> tab pointing <strong>RIGHT in Back view (Col 01 side)</strong>.</li>
   <li><strong>Bottom Holder (<code>Rows M–T</code>):</strong> Rectangular <code>+</code> tab pointing <strong>LEFT in Back view (Col 14 side, safely below <code>14P</code> — clears both <code>1N4007</code> and the DIP-8 socket!)</strong>.</li>
 </ul>
-<p><strong>3. Snap in 2× Energizer <code>ECR2032</code> cells</strong> (<code>+</code> side facing up/out), flip to the <strong>Front Face</strong>, and slide <strong>PWR ON</strong>!</p>
-<p><strong>Optional Back Armor (3× M2 screws + nuts):</strong> Uses the <strong>3 non-keyring corners (Top-Right, Bottom-Left, Bottom-Right on Front — leaving TOP-LEFT for the keyring)</strong>. Dry-fit height first because closed-wall holders are ~7.6 mm tall (may need <code>M2×20 mm</code> screws or omitting Nut 1 if tight with <code>M2×16 mm</code>).</p>`,
-        tip: 'Click "Front (Clean Face)" above to admire your finished glowing heart! If colors ever look swapped on a different LED batch, pop the ATtiny85 from the open Back socket and toggle NEO_GRB ↔ NEO_RGB in the Sketch tab.',
-        expect: `All ${n} diffused LEDs pulse in Hot Neon Pink Heartbeat mode. MODE cycles all 6 CR2032-safe patterns, and COLOR cycles through the palette.`,
+<p><strong>3. Snap in 2× Energizer <code>ECR2032</code> cells</strong> (<code>+</code> side facing up/out), flip to the <strong>Front Face</strong>, and slide <strong>PWR ON</strong> to test before closing up the back!</p>`,
+        tip: 'Verify all LEDs pulse Hot Neon Pink and both MODE & COLOR buttons respond BEFORE bolting on the acrylic backplate in Step 21! If colors ever look swapped on a different LED batch, pop the ATtiny85 from the open Back socket and toggle NEO_GRB ↔ NEO_RGB in the Sketch tab.',
+        expect: `Both CR2032 holders sit flat & insulated with center socket open; all ${n} diffused LEDs pulse in Hot Neon Pink Heartbeat mode and both MODE & COLOR buttons work.`,
         checkItems: [
-          'Bent both sharp bottom PCB pins 90° flat on each CR2032 holder & insulated underside with Kapton',
+          'Bent both bottom PCB pins 90° flat outward (never twisted!) & insulated underside with Kapton',
           'Mounted Top Holder (+ tab RIGHT) and Bottom Holder (+ tab LEFT below 14P), socket bay open',
-          'Series wiring verified: Green Top(+)→Bot(−), White 07T→Bot(+), Black 10T→Top(−) & insulated',
+          'Series wiring verified: Green Top(+)→Bot(−), White 07T→Bot(+), Black 10T→Top(−)',
           'Inserted 2× Energizer ECR2032 cells (+ facing out); PWR slid ON → Pink Heartbeat glows & both buttons work!',
+        ],
+      },
+      // ── STEP 21 ──
+      {
+        id: 21,
+        title: 'Step 21 — Optional Acrylic Back Armor (3× M2×16 mm + 9× Nuts) & Finish!',
+        side: 'back',
+        completeStep: true,
+        holes: [],
+        instr: `<p>Protect the Back electronics, wires, and CR2032 holders inside your pocket with a <strong><code>4×6 cm × 2 mm</code> clear laser-cut acrylic backplate</strong> using <strong>3× <code>M2×16 mm</code> screws + 9× <code>M2</code> hex nuts</strong>:</p>
+<p><strong>Which 3 Corners?</strong> Leave the <strong>Keyring corner OPEN</strong> (Front Top-Left / Back Top-Right) and install screws on the <strong>other 3 corners</strong>:</p>
+<ul class="list-disc ml-4 space-y-0.5">
+  <li><strong>Corner 1:</strong> Front Top-Right (Back Top-Left)</li>
+  <li><strong>Corner 2:</strong> Front Bottom-Left (Back Bottom-Right)</li>
+  <li><strong>Corner 3:</strong> Front Bottom-Right (Back Bottom-Left)</li>
+</ul>
+<p><strong>Exact 3-Nut Standoff Stack (per corner):</strong></p>
+<ol class="list-decimal ml-4 space-y-0.5">
+  <li>Pass an <code>M2×16 mm</code> pan-head screw through the corner hole from the <strong>Front Face</strong>.</li>
+  <li>Thread <strong>Nut 1</strong> snug behind the green perfboard (locks the screw rigidly).</li>
+  <li>Spin <strong>Nut 2</strong> out to <strong><code>~10.4 mm</code> behind the perfboard</strong> (clears the 7.6 mm CR2032 holders + foam/plastic stack cleanly!).</li>
+  <li>Seat the <strong><code>4×6 cm × 2 mm</code> clear acrylic plate</strong> onto the 3 screws resting against Nut 2.</li>
+  <li>Tighten <strong>Nut 3</strong> behind the acrylic plate to lock the sandwich solid!</li>
+</ol>
+<p><strong>Flip to Front Face (or switch to 3D World Mode + Room Light 0%!)</strong> and admire your finished glowing heart keychain!</p>`,
+        tip: 'Dry-fit the height before tightening Nut 3: M2×16 mm gives ~15.6 mm total stack (1.6 PCB + 10.4 gap + 2.0 acrylic + 1.6 Nut 3). If your foam tape is extra thick, either use thin double-sided tape or skip Nut 1 on the back of the PCB!',
+        expect: 'Optically clear 2 mm acrylic backplate locked neatly on the 3 non-keyring corners (keyring stays free at Front Top-Left), protecting the entire Back while showing off your clean wiring.',
+        checkItems: [
+          'Dry-fit 4×6 cm × 2 mm clear acrylic plate over the 3 non-keyring corners (keyring corner open)',
+          'Installed 3× M2×16 mm screws from Front with 3-nut spacing (Nut 1 lock, Nut 2 spacer ~10.4 mm, Nut 3 back lock)',
+          'Verified keyring coil swings freely and PWR / MODE / COLOR all work cleanly!',
         ],
       },
     ];
@@ -978,6 +1008,7 @@
       18: { label: 'Orientation Critical: Notch RIGHT (Col 06)', tone: 'red' },
       19: { label: 'Solder 07T/10T Pigtails FIRST · Then IPA & Kapton', tone: 'amber' },
       20: { label: 'Bend Holder Pins Flat · Green Series · White+ / Black−', tone: 'emerald' },
+      21: { label: 'Optional Back Armor · 3 Non-Keyring Corners (M2×16)', tone: 'emerald' },
     };
     return { phase, pol: polarityMap[id] || null };
   }

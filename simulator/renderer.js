@@ -390,6 +390,30 @@
       }, gP);
     }
 
+    // Step 21 (and full Back View): Optional 4x6 cm x 2 mm Clear Acrylic Back Armor + 3x M2 corner hex nuts
+    if (getTutStep() >= 21 && isBack) {
+      const B = Sim.BOARD;
+      const mLeftX  = B.x + 22;
+      const mRightX = B.x + B.w - 22;
+      const mTopY   = B.y + 22;
+      const mBotY   = B.y + B.h - 22;
+      el('rect', {
+        x: B.x - 2, y: B.y - 2, width: B.w + 4, height: B.h + 4, rx: 11,
+        fill: '#bae6fd', 'fill-opacity': 0.08,
+        stroke: '#38bdf8', 'stroke-opacity': 0.65, 'stroke-width': 2.0, 'stroke-dasharray': '8 4'
+      }, gP);
+      // 3 non-keyring corners on Back View: Top-Left, Bottom-Left, Bottom-Right (Top-Right is keyring!)
+      [[mLeftX, mTopY], [mLeftX, mBotY], [mRightX, mBotY]].forEach(([sx, sy]) => {
+        el('circle', { cx: sx, cy: sy, r: 12.5, fill: 'url(#silverMetal)', stroke: '#0284c7', 'stroke-width': 1.5 }, gP);
+        el('circle', { cx: sx, cy: sy, r: 5.5, fill: '#475569', stroke: '#e2e8f0', 'stroke-width': 0.9 }, gP);
+      });
+      const aLbl = el('text', {
+        x: B.x + B.w / 2, y: B.y + B.h - 6, 'text-anchor': 'middle',
+        fill: '#7dd3fc', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.2, 'font-weight': 700
+      }, gP);
+      aLbl.textContent = 'CLEAR 2 mm ACRYLIC BACKPLATE · 3× M2×16 mm + 9× NUTS (KEYRING FREE)';
+    }
+
     Sim.bindInspectorEvents(gHit, Sim.COMPONENTS.backBatteryPack);
   }
 

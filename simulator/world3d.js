@@ -122,7 +122,7 @@
     ambientLight: 0.30, // 0.00 = Pitch Black -> 1.00 = Bright Daylight (default 30% Dim Room)
     godRays: true,
     showHolders: true,
-    showArmor: false,
+    showArmor: true,
     ghostPcb: false,
     autoSpin: false,
     dragging: false,
@@ -579,7 +579,7 @@
       traces: stepId >= 13,
       kapton: stepId >= 19,
       holders: stepId >= 20 ? worldState.showHolders : false,
-      armor: stepId >= 20 ? worldState.showArmor : false,
+      armor: stepId >= 21 ? worldState.showArmor : false,
       unlitLeds: stepId < 20,
     };
   }

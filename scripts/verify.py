@@ -188,8 +188,8 @@ no_bad_text = ('left in Back view' not in tut_js) and ('06S (Battery +)' not in 
 pin_coords = [(int(c), int(r)) for c, r in re.findall(r'pinItem\((\d+),\s*(\d+)', tut_js)]
 bounds_ok = all(1 <= c <= 14 and 1 <= r <= 20 for c, r in pin_coords) and len(pin_coords) > 0
 check(
-    '6. Tutorial correctness (20 steps, holePos, orientation/pinout fixes)',
-    len(tut_steps) == 20 and no_hardcoded and no_bad_text and bounds_ok,
+    '6. Tutorial correctness (21 steps, holePos, orientation/pinout fixes)',
+    len(tut_steps) == 21 and no_hardcoded and no_bad_text and bounds_ok,
     f'steps={len(tut_steps)}, no_hardcoded={no_hardcoded}, no_bad_text={no_bad_text}, bounds={bounds_ok} ({len(pin_coords)} coords)'
 )
 
