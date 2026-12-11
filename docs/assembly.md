@@ -8,7 +8,10 @@ Use [../index.html](../index.html) in **Build Guide** mode alongside this checkl
 
 - Wear clear safety glasses whenever clipping leads (`Model 170` cutters launch off-cuts).
 - Set `RELIFE 936` iron to `320–335 C` for `60/40` `0.8 mm` leaded solder; keep both cellulose sponges (`35 x 50 mm` + `55 x 55 mm`) damp (not dripping) and tin the tip shiny silver.
-- Practice 10 joints + 1 wick cleanup (`Goot CP-2515` + tiny dot of `AD-223` flux) + 1 solder-sucker clear (`Pro'sKit DP-366D`) on a **spare practice perfboard** (`3 x 7`, `2 x 8`, or spare `4 x 6 cm`) before touching your final board.
+- **Optional — 20-Minute Confidence Ramp *(skip if you already feel comfortable soldering)*:** Before touching your final `4 x 6 cm` keychain board, spend 20 minutes on a **spare practice perfboard** (`3 x 7` or `2 x 8 cm`):
+  1. Solder **5–10 spare `330 Ohm` resistors** (you have 49 spares!) and **5 short `30 AWG` wires**.
+  2. **Intentionally make a solder bridge** between two adjacent pads, add a tiny dab of `AD-223` flux, and wick it completely clean with `Goot CP-2515` (and optionally clear one filled hole with your `Pro'sKit DP-366D` pump).
+  3. The moment you prove to yourself *"I can erase any mistake in 5 seconds,"* most of the fear disappears.
 - **Board Orientation (`PY-4cm*6cm 2.54MM 22402A-18 dx`):**
   - **Front Face:** Keychain coil at **TOP-LEFT (`01A`)**, columns `01 -> 14` left-to-right (**Factory Quirk:** Front Column `06` is misprinted upside-down as **`90`** between `05` and `07`!), rows `A -> T` top-to-bottom.
   - **Back Face (flipped horizontally like a book page):** Keychain coil at **TOP-RIGHT**, `PY-4cm*6cm 2.54MM 22402A-18 dx` along the **RIGHT edge**, columns `14 -> 01` left-to-right (printed 180 deg upside-down), and **printed Back row letters are sideways and run upside-down (`T` at top -> `A` at bottom)**! Always check both coordinates below (`Front [Back print]`).

@@ -63,18 +63,19 @@
         title: 'Step 1 — Orient Your Blank 4×6 cm Perfboard & Bench Setup',
         side: 'front',
         stage: 'blank',
-        tools: 'RELIFE 936 (320–335 °C) · Iron Stand (128×85×110 mm) · 35×50 + 55×55 mm Sponges · 60/40 0.8 mm Solder · Spare 3×7 or 2×8 cm FR-4 Board · Goot CP-2515 Wick · Pro\'sKit DP-366D Pump · MECHANIC AD-223 Flux · Safety Glasses',
+        hasPracticeRamp: true,
+        tools: 'RELIFE 936 (320–335 °C) · Iron Stand (128×85×110 mm) · 35×50 + 55×55 mm Sponges · 60/40 0.8 mm Solder · Spare 3×7 or 2×8 cm FR-4 Board · Spare 330Ω Resistors & 30 AWG Wire · Goot CP-2515 Wick · Pro\'sKit DP-366D Pump · MECHANIC AD-223 Flux · Safety Glasses',
         holes: [],
         instr: `<p>Hold one of your <code>14×20</code> green <code>4×6 cm</code> FR-4 perfboards (<code>PY-4cm*6cm 22402A-18</code>) <strong>vertically (portrait)</strong> with the keychain coil &amp; split-ring at the <strong>TOP-LEFT corner (<code>01A</code>)</strong>.</p>
 <p>This side facing you is the <strong>Front (Clean Showcase Face)</strong>: columns read left-to-right <code>01 → 14</code>, and rows read top-to-bottom <code>A → T</code> along both left and right edges.</p>
 <p><strong>Factory Silkscreen Quirk:</strong> On this board's Front Face, <strong>Column <code>06</code> is factory-misprinted upside-down as <code>90</code></strong> (right between <code>05</code> and <code>07</code> — right where ATtiny85 Pin 1/8 and PWR OFF sit!). Count <code>05 → 06 ("90") → 07</code> carefully.</p>
 <p><strong>First-Time Soldering Setup:</strong> Place your <code>RELIFE 936</code> in the weighted <code>128×85×110 mm</code> iron stand, dampen both sponges (<code>35×50 mm</code> in stand + <code>55×55 mm</code> on bench — damp, not dripping), set iron to <strong><code>320–335 °C</code></strong> for <code>60/40 0.8 mm</code> leaded solder, and tin the tip shiny silver.</p>`,
-        tip: 'Practice 10 joints + 1 wick desolder (Goot CP-2515 + tiny dot of AD-223 flux) + 1 solder-sucker clear (Pro\'sKit DP-366D) on a SPARE 3×7 cm or 2×8 cm FR-4 perfboard first — NOT your 4×6 cm keychain board! Rule for every shiny joint (~2s): touch iron to BOTH pad + leg (1s), feed solder into the junction, pull solder away first, then iron, hold still 1s.',
+        tip: 'Rule for every shiny joint (~2s): touch iron to BOTH pad + leg (1s), feed 60/40 solder into the junction, pull solder away first, then iron, hold still 1s. Use the optional 20-minute confidence ramp below on a spare 3×7 / 2×8 cm board (or click Skip Warm-Up to jump straight into the build).',
         expect: 'Board held portrait, keychain coil at TOP-LEFT, columns 01→14 (noting Col 06 printed as "90"), rows A→T down both sides, all 280 pads clean and empty.',
         checkItems: [
           'Board is vertical (4×6 cm) with keychain coil at TOP-LEFT (01A corner)',
           'Noted factory print quirk: Front Col 06 is printed upside-down as "90"',
-          'RELIFE 936 in stand at 320–335 °C, damp sponges ready, practiced on spare 3×7 / 2×8 cm board',
+          'RELIFE 936 in stand at 320–335 °C, damp sponges ready (optional 20-min warm-up completed or skipped)',
         ],
       },
       // ── STEP 2 ──
@@ -691,6 +692,8 @@
     inWireStep: false,
     stepIdx: 0,
     focusedLedIdx: null, // null = All LEDs, or 0..n-1 on Step 12
+    practiceSkipped: false,
+    practiceChecks: [false, false, false],
     checks: {},          // map stepId -> array of booleans
     savedLayers: null,
   };
@@ -941,9 +944,70 @@
     });
   }
 
+  function renderPracticeRampCard(step) {
+    const subEl = document.getElementById('tutSubControls');
+    if (!subEl) return;
+    subEl.classList.remove('hidden');
+
+    if (tutState.practiceSkipped) {
+      subEl.innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
+          <span class="text-[11px] font-mono text-slate-400">Optional 20-Min Confidence Ramp skipped</span>
+          <button type="button" data-skip-practice="1" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 transition">
+            Show Warm-Up
+          </button>
+        </div>
+      `;
+    } else {
+      const items = [
+        'Solder 5–10 spare 330Ω resistors (you have 49 spares!) on a spare 3×7 or 2×8 cm practice board — NOT your 4×6 cm keychain board.',
+        'Solder 5 short 30 AWG wires onto the practice board (strip 2–3 mm, tiny dot of AD-223 flux, pre-tin, solder in < 1.5 s).',
+        'Intentionally make a solder bridge between two adjacent pads, add a tiny dab of AD-223 flux, and wick it completely clean with Goot CP-2515 (optional: clear 1 hole with Pro\'sKit DP-366D).',
+      ];
+      const listHtml = items.map((txt, idx) => `
+        <label class="tut-check-item flex items-start gap-2.5 cursor-pointer select-none group">
+          <input type="checkbox" data-practice-idx="${idx}" ${tutState.practiceChecks[idx] ? 'checked' : ''} class="accent-emerald-500 w-3.5 h-3.5 mt-0.5 cursor-pointer shrink-0" />
+          <span class="text-xs text-slate-200 leading-snug group-hover:text-white transition">${txt}</span>
+        </label>
+      `).join('');
+
+      subEl.innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-950/90 border border-emerald-500/35 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10.5px] font-mono uppercase tracking-wider text-emerald-300 font-bold">Optional · 20-Min Confidence Ramp (Practice Board)</span>
+            <button type="button" data-skip-practice="1" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition shrink-0">
+              Skip Warm-Up
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-300 leading-snug">Spend 20 stress-free minutes on a spare practice board first. The moment you prove to yourself <strong class="text-emerald-300">"I can erase any mistake in 5 seconds,"</strong> most of the fear disappears.</p>
+          <div class="space-y-1.5">${listHtml}</div>
+        </div>
+      `;
+
+      subEl.querySelectorAll('[data-practice-idx]').forEach(cb => {
+        cb.addEventListener('change', () => {
+          tutState.practiceChecks[Number(cb.dataset.practiceIdx)] = cb.checked;
+        });
+      });
+    }
+
+    const toggleBtn = subEl.querySelector('[data-skip-practice]');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        tutState.practiceSkipped = !tutState.practiceSkipped;
+        renderPracticeRampCard(step);
+        syncTutorialPadding();
+      });
+    }
+  }
+
   function renderLedFocusBar(step) {
     const subEl = document.getElementById('tutSubControls');
     if (!subEl) return;
+    if (step.hasPracticeRamp) {
+      renderPracticeRampCard(step);
+      return;
+    }
     if (!step.hasLedFocus) {
       subEl.classList.add('hidden');
       subEl.innerHTML = '';
