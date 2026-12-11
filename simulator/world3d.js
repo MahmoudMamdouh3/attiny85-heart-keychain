@@ -1514,33 +1514,42 @@
       addBox(0.5, -16.2,  zPlasticMid, 22.5, 17.5, 0.30, [0.22, 0.26, 0.34], { alpha: 0.85 });
     }
 
-    // Steps 17–19: Visible ~6 cm flying battery pigtails emerging from 07T & 10T out the LEFT edge (+X in 3D / Col 14 in Back view)
+    // Steps 17–19 (and Wire Macro when holders are hidden): Visible ~6 cm flying battery pigtails
+    // emerging from 07T & 10T out the LEFT edge (+X in 3D / Col 14 in Back view) — moves WITH zTraces when exploded!
     if (vis.stepId >= 17 && !vis.holders) {
       addInsulatedBatteryLead([
-        [mmX(7), mmY(20), -HALF_T - 0.22],
-        [mmX(7) + 1.5, mmY(20) - 0.8, -HALF_T - 0.78],
-        [14.0, mmY(20) - 1.2, -HALF_T - 0.95],
-        [23.5, mmY(19.2), -HALF_T - 1.40],
+        [mmX(7), mmY(20), -HALF_T - 0.22 + zTraces],
+        [mmX(7) + 1.5, mmY(20) - 0.8, -HALF_T - 0.78 + zTraces],
+        [14.0, mmY(20) - 1.2, -HALF_T - 0.95 + zTraces],
+        [23.5, mmY(19.2), -HALF_T - 1.40 + zTraces],
       ], [0.94, 0.96, 0.98], 0.75, 1.35);
       addInsulatedBatteryLead([
-        [mmX(10), mmY(20), -HALF_T - 0.22],
-        [mmX(10) + 1.5, mmY(20) + 0.6, -HALF_T - 0.78],
-        [14.5, mmY(19.0), -HALF_T - 0.95],
-        [23.5, mmY(17.5), -HALF_T - 1.40],
+        [mmX(10), mmY(20), -HALF_T - 0.22 + zTraces],
+        [mmX(10) + 1.5, mmY(20) + 0.6, -HALF_T - 0.78 + zTraces],
+        [14.5, mmY(19.0), -HALF_T - 0.95 + zTraces],
+        [23.5, mmY(17.5), -HALF_T - 1.40 + zTraces],
       ], [0.11, 0.13, 0.17], 0.75, 1.35);
     }
 
     // --- 8. REAR POWER STAGE: THIN ADHESIVE + TWIN 23.0 mm x 8.0 mm CR2032 HOLDERS (PUSHED ~0.5 mm TO EDGES!) ---
     if (vis.holders) {
-      const zTapeTop = -HALF_T - 1.29 + zHolders * 0.90; // -2.09 mm (flush on plastic sheet)
-      const hz       = -HALF_T - 1.59 + zHolders;        // -2.39 mm (0.30 mm tape -> holder top at -10.39 mm, clears M2x16 acrylic at -11.20 mm!)
+      const hz       = -HALF_T - 1.59 + zHolders; // -2.39 mm (0.30 mm tape -> holder top at -10.39 mm, clears M2x16 acrylic at -11.20 mm!)
+      const zTapeTop = hz + 0.30;                 // -2.09 mm (true 0.30 mm rigid tape moving cleanly with holders!)
       if (state.powerSource === 'usb_lipo') {
         const ly = mmY(16.5);
         addBox(0, ly, (zTapeTop + hz) / 2, 18.0, 12.0, 0.30, [0.85, 0.87, 0.90]);
         addBox(0, ly, hz - 2.2, 21.0, 14.5, 4.4, [0.18, 0.22, 0.30], { metal: 0.55 });
         addBox(0, ly + 6.5, hz - 2.2, 18.0, 2.0, 4.6, [0.90, 0.62, 0.08], { alpha: 0.72 });
-        addInsulatedBatteryLead([[-2.0, ly - 7.0, hz - 2.2], [mmX(7), mmY(20), hz - 1.2], [mmX(7), mmY(20), -HALF_T - 0.22]], [0.94, 0.96, 0.98], 0, 0.75);
-        addInsulatedBatteryLead([[ 2.0, ly - 7.0, hz - 2.2], [mmX(10), mmY(20), hz - 1.2], [mmX(10), mmY(20), -HALF_T - 0.22]], [0.11, 0.13, 0.17], 0, 0.75);
+        addInsulatedBatteryLead([
+          [-2.0, ly - 7.0, hz - 2.2],
+          [mmX(7), mmY(20), hz - 1.2],
+          [mmX(7), mmY(20), -HALF_T - 0.22 + zHolders],
+        ], [0.94, 0.96, 0.98], 0, 0.75);
+        addInsulatedBatteryLead([
+          [ 2.0, ly - 7.0, hz - 2.2],
+          [mmX(10), mmY(20), hz - 1.2],
+          [mmX(10), mmY(20), -HALF_T - 0.22 + zHolders],
+        ], [0.11, 0.13, 0.17], 0, 0.75);
         hitTargets.push({ x: 0, y: ly, z: hz - 2.2, r: 9.0, item: COMPS.backBatteryPack, action: 'comp' });
       } else {
         // Pushed ~0.5 mm from Top (+30) & Bottom (-30) PCB edges -> 13.00 mm open center bay!
@@ -1578,9 +1587,9 @@
           hitTargets.push({ x: 0, y: cy, z: hz - 4.0, r: 9.8, item: COMPS.backBatteryPack, action: 'comp' });
         });
 
-        // Physical insulated series & power leads (ZERO holder / 470uF cap penetration & 0.000 mm seam gap!)
+        // Physical insulated series & power leads (ZERO holder / 470uF cap penetration & moves cleanly with zHolders!)
         const zPin = hz + 0.20;
-        const zFrontOfH2 = -HALF_T - 0.82 + zHolders * 0.18; // cleanly between PCB wires (-1.38) and bottom holder base (-2.39)
+        const zFrontOfH2 = -HALF_T - 0.82 + zHolders; // cleanly between PCB wires (-1.38) and bottom holder base (-2.39), cohesive when exploded!
         const posBlob = rHold + 2.35; // 13.85 mm (exact center of + solder blob)
         const negBlob = rHold + 0.65; // 12.15 mm (exact center of - solder blob, outside circular rim!)
 
@@ -1598,8 +1607,8 @@
           [posBlob, yH2, zPin],
           [rHold + 3.0, yH2 - 4.2, zFrontOfH2],
           [8.0, mmY(20) - 0.4, zFrontOfH2],
-          [mmX(7) + 1.4, mmY(20), -HALF_T - 0.52],
-          [mmX(7), mmY(20), -HALF_T - 0.22],
+          [mmX(7) + 1.4, mmY(20), -HALF_T - 0.52 + zHolders],
+          [mmX(7), mmY(20), -HALF_T - 0.22 + zHolders],
         ], [0.94, 0.96, 0.98], 0.68, 0.75);
 
         // 3. BATT- Black (4-col Blue) lead: Top Holder (-) (+X) -> x=+12.55 CLEAR of H1 (11.50) & 470uF (13.51) -> 10T!
@@ -1609,13 +1618,13 @@
           [12.55, -10.5, zPin],
           [12.55, -14.2, zFrontOfH2],
           [10.2, mmY(19.5), zFrontOfH2],
-          [mmX(10) + 1.4, mmY(20), -HALF_T - 0.52],
-          [mmX(10), mmY(20), -HALF_T - 0.22],
+          [mmX(10) + 1.4, mmY(20), -HALF_T - 0.52 + zHolders],
+          [mmX(10), mmY(20), -HALF_T - 0.22 + zHolders],
         ], [0.11, 0.13, 0.17], 0.68, 0.75);
 
-        // Translucent amber Kapton strain-relief patches over 07T & 10T
-        addBox(mmX(7),  mmY(20), -HALF_T - 0.95 + zKapton * 0.4, 3.0, 3.0, 0.08, [0.94, 0.58, 0.06], { alpha: 0.36 });
-        addBox(mmX(10), mmY(20), -HALF_T - 0.95 + zKapton * 0.4, 3.0, 3.0, 0.08, [0.94, 0.58, 0.06], { alpha: 0.36 });
+        // Translucent amber Kapton strain-relief patches over 07T & 10T (moves with Kapton layer)
+        addBox(mmX(7),  mmY(20), -HALF_T - 0.95 + zKapton, 3.0, 3.0, 0.08, [0.94, 0.58, 0.06], { alpha: 0.36 });
+        addBox(mmX(10), mmY(20), -HALF_T - 0.95 + zKapton, 3.0, 3.0, 0.08, [0.94, 0.58, 0.06], { alpha: 0.36 });
       }
     }
 
