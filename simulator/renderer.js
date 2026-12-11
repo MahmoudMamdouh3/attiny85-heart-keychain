@@ -690,8 +690,8 @@
         }, gCap);
         t2.textContent = 'UPRIGHT';
       } else {
-        el('line', { x1: cx - 6, y1: pPos.y, x2: cx - 6, y2: pPos.y - 13, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
-        el('line', { x1: cx + 6, y1: pNeg.y, x2: cx + 6, y2: pPos.y - 13, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
+        el('line', { x1: cx, y1: pPos.y, x2: cx - 6, y2: pPos.y - 13, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
+        el('line', { x1: cx, y1: pNeg.y, x2: cx + 6, y2: pPos.y - 13, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
         const bodyBotY = pPos.y - 12;
         const bodyTopY = bodyBotY - capLen;
         el('rect', { x: cx - capDiam / 2, y: bodyTopY, width: capDiam, height: capLen, rx: 8, fill: '#0f172a', stroke: '#64748b', 'stroke-width': 1.4 }, gCap);

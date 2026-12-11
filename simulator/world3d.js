@@ -539,31 +539,176 @@
   }
 
   function addTubePath(pts, radius, col, segs = 8, opts = {}) {
-    for (let i = 0; i < pts.length - 1; i++) {
-      const a = pts[i], b = pts[i + 1];
-      addCylinder(a[0], a[1], a[2], b[0], b[1], b[2], radius, radius, segs, col, opts);
+    if (!pts || pts.length < 2) return;
+    // Drop degenerate duplicate points so cylinder axes stay well-defined
+    const clean = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const prev = clean[clean.length - 1];
+      const cur = pts[i];
+      if (Math.hypot(cur[0] - prev[0], cur[1] - prev[1], cur[2] - prev[2]) > 1e-4) {
+        clean.push(cur);
+      }
+    }
+    if (clean.length < 2) return;
+    const baseCap0 = opts.cap0 !== false;
+    const baseCap1 = opts.cap1 !== false;
+    for (let i = 0; i < clean.length - 1; i++) {
+      const a = clean[i], b = clean[i + 1];
+      const segOpts = {
+        ...opts,
+        cap0: i === 0 ? baseCap0 : false,
+        cap1: i === clean.length - 2 ? baseCap1 : false,
+      };
+      addCylinder(a[0], a[1], a[2], b[0], b[1], b[2], radius, radius, segs, col, segOpts);
       if (i > 0) {
-        // Rounded knuckle at wire bend so joints stay seamless under macro zoom
-        addSphere(a[0], a[1], a[2], radius * 1.02, radius * 1.02, radius * 1.02, 4, segs, col, opts);
+        // Rounded knuckle at bends so tube joints stay completely seamless under 12x macro zoom
+        const pPrev = clean[i - 1];
+        const v1 = norm3(a[0] - pPrev[0], a[1] - pPrev[1], a[2] - pPrev[2]);
+        const v2 = norm3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const dot = v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2];
+        if (dot < 0.9995) {
+          addSphere(a[0], a[1], a[2], radius * 1.003, radius * 1.003, radius * 1.003, 5, segs, col, opts);
+        }
       }
     }
   }
 
-  // Curved 90-degree bent metallic component lead from horizontal body into PCB hole
+  // Exact parametric 3D polyline sampling & slicing (0.000 mm seam guarantee!)
+  function computeCumDist3D(pts3) {
+    const cumD = [0];
+    for (let i = 1; i < pts3.length; i++) {
+      cumD.push(cumD[i - 1] + Math.hypot(
+        pts3[i][0] - pts3[i - 1][0],
+        pts3[i][1] - pts3[i - 1][1],
+        pts3[i][2] - pts3[i - 1][2]
+      ));
+    }
+    return cumD;
+  }
+
+  function samplePolyline3D(pts3, cumD, dTarget) {
+    const n = pts3.length;
+    if (dTarget <= 0) return pts3[0].slice();
+    const total = cumD[n - 1];
+    if (dTarget >= total) return pts3[n - 1].slice();
+    for (let i = 0; i < n - 1; i++) {
+      if (dTarget <= cumD[i + 1] + 1e-9) {
+        const segL = cumD[i + 1] - cumD[i];
+        const t = segL > 1e-6 ? Math.max(0, Math.min(1, (dTarget - cumD[i]) / segL)) : 0;
+        const a = pts3[i], b = pts3[i + 1];
+        return [
+          a[0] + (b[0] - a[0]) * t,
+          a[1] + (b[1] - a[1]) * t,
+          a[2] + (b[2] - a[2]) * t,
+        ];
+      }
+    }
+    return pts3[n - 1].slice();
+  }
+
+  function slicePolyline3D(pts3, cumD, dStart, dEnd) {
+    const total = cumD[cumD.length - 1];
+    const s = Math.max(0, Math.min(total, dStart));
+    const e = Math.max(s, Math.min(total, dEnd));
+    const out = [samplePolyline3D(pts3, cumD, s)];
+    for (let i = 1; i < pts3.length - 1; i++) {
+      if (cumD[i] > s + 1e-4 && cumD[i] < e - 1e-4) {
+        out.push(pts3[i].slice());
+      }
+    }
+    const pEnd = samplePolyline3D(pts3, cumD, e);
+    const last = out[out.length - 1];
+    if (Math.hypot(pEnd[0] - last[0], pEnd[1] - last[1], pEnd[2] - last[2]) > 1e-4) {
+      out.push(pEnd);
+    }
+    return out;
+  }
+
+  // Smooth corner rounding in 3D for battery & pigtail leads
+  function roundPolyline3D(pts3, bendR) {
+    if (pts3.length <= 2) return pts3.slice();
+    const out = [pts3[0].slice()];
+    for (let i = 1; i < pts3.length - 1; i++) {
+      const p0 = pts3[i - 1], p1 = pts3[i], p2 = pts3[i + 1];
+      const v1 = [p0[0] - p1[0], p0[1] - p1[1], p0[2] - p1[2]];
+      const v2 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
+      const l1 = Math.hypot(v1[0], v1[1], v1[2]);
+      const l2 = Math.hypot(v2[0], v2[1], v2[2]);
+      if (l1 < 0.05 || l2 < 0.05) {
+        out.push(p1.slice());
+        continue;
+      }
+      const r = Math.min(bendR, l1 * 0.42, l2 * 0.42);
+      const q0 = [p1[0] + (v1[0] / l1) * r, p1[1] + (v1[1] / l1) * r, p1[2] + (v1[2] / l1) * r];
+      const q2 = [p1[0] + (v2[0] / l2) * r, p1[1] + (v2[1] / l2) * r, p1[2] + (v2[2] / l2) * r];
+      for (let s = 0; s <= 4; s++) {
+        const t = s / 4, mt = 1 - t;
+        out.push([
+          mt * mt * q0[0] + 2 * mt * t * p1[0] + t * t * q2[0],
+          mt * mt * q0[1] + 2 * mt * t * p1[1] + t * t * q2[1],
+          mt * mt * q0[2] + 2 * mt * t * p1[2] + t * t * q2[2],
+        ]);
+      }
+    }
+    out.push(pts3[pts3.length - 1].slice());
+    return out;
+  }
+
+  // Insulated battery/pigtail lead with exact overlapped stripped tinned copper ends (0.000 mm gap!)
+  function addInsulatedBatteryLead(pts3Raw, jacketCol, stripStart, stripEnd) {
+    const smooth = roundPolyline3D(pts3Raw, 1.35);
+    const cumD = computeCumDist3D(smooth);
+    const totalLen = cumD[cumD.length - 1];
+    if (totalLen < 0.1) return;
+    const rIns = SPECS.BATT_WIRE_OD / 2;
+    const rCore = SPECS.WIRE_CORE_D / 2;
+    const metalCol = [0.87, 0.91, 0.96];
+    const s0 = Math.min(stripStart, totalLen * 0.30);
+    const s1 = Math.min(stripEnd, totalLen * 0.30);
+    const overlap = 0.18;
+    const jacketPts = slicePolyline3D(smooth, cumD, s0, totalLen - s1);
+    if (jacketPts.length >= 2) {
+      addTubePath(jacketPts, rIns, jacketCol, 8, { metal: 0.12 });
+    }
+    if (s0 > 0.02) {
+      const bare0 = slicePolyline3D(smooth, cumD, 0, Math.min(totalLen, s0 + overlap));
+      if (bare0.length >= 2) addTubePath(bare0, rCore * 1.05, metalCol, 6, { metal: 0.95 });
+    }
+    if (s1 > 0.02) {
+      const bare1 = slicePolyline3D(smooth, cumD, Math.max(0, totalLen - s1 - overlap), totalLen);
+      if (bare1.length >= 2) addTubePath(bare1, rCore * 1.05, metalCol, 6, { metal: 0.95 });
+    }
+  }
+
+  // Smooth quarter-circle 90-degree bent metallic component lead from body into PCB hole
   function addBentLead(xBody, yBody, zBody, xHole, yHole, zHole, radius, metalCol) {
-    const rBend = 0.55;
     const dx = xHole - xBody, dy = yHole - yBody;
     const lenXY = Math.hypot(dx, dy);
-    const zDir = zHole > zBody ? 1 : -1;
+    const dz = zHole - zBody;
+    const lenZ = Math.abs(dz);
+    const zDir = dz >= 0 ? 1 : -1;
+    const rBend = Math.min(0.65, lenXY * 0.85, lenZ * 0.42);
     const pts = [[xBody, yBody, zBody]];
-    if (lenXY > rBend) {
-      const t = (lenXY - rBend) / lenXY;
-      pts.push([xBody + dx * t, yBody + dy * t, zBody]);
-      pts.push([xHole - dx * (rBend * 0.3 / lenXY), yHole - dy * (rBend * 0.3 / lenXY), zBody + zDir * rBend * 0.32]);
-      pts.push([xHole, yHole, zBody + zDir * rBend]);
+    if (lenXY > 0.05 && rBend > 0.05) {
+      const ux = dx / lenXY, uy = dy / lenXY;
+      const cxArc = xHole - ux * rBend;
+      const cyArc = yHole - uy * rBend;
+      const czArc = zBody + zDir * rBend;
+      if (lenXY > rBend + 0.02) {
+        pts.push([cxArc, cyArc, zBody]);
+      }
+      const arcSteps = 5;
+      for (let k = 1; k <= arcSteps; k++) {
+        const ang = (k / arcSteps) * (Math.PI / 2);
+        pts.push([
+          cxArc + ux * Math.sin(ang) * rBend,
+          cyArc + uy * Math.sin(ang) * rBend,
+          czArc - zDir * Math.cos(ang) * rBend,
+        ]);
+      }
     }
     pts.push([xHole, yHole, zHole]);
-    addTubePath(pts, radius, metalCol, 8, { metal: 0.90 });
+    addTubePath(pts, radius, metalCol, 10, { metal: 0.90 });
   }
 
   // -------------------------------------------------------------------------
@@ -703,106 +848,161 @@
     return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
   }
 
-  function routePhysicalKynarWire(pts2Raw, meta, placedSegs2D, zBoardSurface, zExplodeOff, padMap) {
+  function routePhysicalKynarWire(pts2Raw, meta, placedSegs2D, zBoardSurface, zExplodeOff, padMap, passiveObstacles, backFilletKeys) {
     const rounded = roundPolyline2D(pts2Raw, SPECS.WIRE_BEND_R);
-    const { pts, totalLen } = resamplePolyline2D(rounded, 0.75);
-    if (pts.length < 2) return;
+    const { pts, totalLen } = resamplePolyline2D(rounded, 0.55);
+    if (pts.length < 2 || totalLen < 0.1) return;
 
     const rIns = SPECS.WIRE_OD / 2;      // 0.275 mm exact 30 AWG B-30-1000 PVC jacket (0.55 mm OD)
     const rCore = SPECS.WIRE_CORE_D / 2; // 0.128 mm exact 30 AWG bare tinned copper
-    const zFlat = zBoardSurface - rIns - 0.04 + zExplodeOff;
-    const zSolder = zBoardSurface - 0.18 + zExplodeOff;
+    const zFlat = zBoardSurface - rIns - 0.03 + zExplodeOff;
+    const zSolder = zBoardSurface - 0.20 + zExplodeOff;
 
-    const pStart = pts[0];
-    const pEnd = pts[pts.length - 1];
     const cumD = [0];
     for (let i = 1; i < pts.length; i++) {
       cumD.push(cumD[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
     }
 
-    // Compute realistic Z elevation at every sample:
-    // - Drops straight into solder fillet at start/end pads
-    // - Hugs the green FR-4 board flat at zFlat
-    // - Smoothly arches OVER any previously placed wire it crosses (0.56 mm bridge clearance!)
-    const pts3 = [];
-    const stripLen = Math.min(SPECS.WIRE_STRIP_LEN, totalLen * 0.28);
+    // Exposed stripped copper length: crisp ~0.35 mm bare lead emerging out of the solder fillet
+    // into the PVC sleeve, clamped so even 2.54 mm 1-hole jumps always keep a full colored jacket!
+    const stripLen = Math.min(SPECS.WIRE_STRIP_LEN, totalLen * 0.26);
+    const smoothstep01 = (v) => {
+      const t = Math.max(0, Math.min(1, v));
+      return t * t * (3 - 2 * t);
+    };
 
+    const startKey = `${Math.round(meta.c0)},${Math.round(meta.r0)}`;
+    const endKey = `${Math.round(meta.c1)},${Math.round(meta.r1)}`;
+
+    // Pass 1: Compute continuous crossing arch lift (ignoring wires converging into a shared endpoint pad)
+    const rawLifts = new Array(pts.length).fill(0);
+    const crossOuter = 0.88;
+    const crossInner = 0.28;
+    const maxTotalLift = (SPECS.WIRE_OD + 0.04) * 2; // max 2-wire stack (~1.18 mm) keeps wires under rear holders!
+    const pStart2 = pts[0];
+    const pEnd2 = pts[pts.length - 1];
     for (let i = 0; i < pts.length; i++) {
       const [px, py] = pts[i];
-      const dFromStart = cumD[i];
-      const dFromEnd = totalLen - dFromStart;
-      const dEdge = Math.min(dFromStart, dFromEnd);
+      const dEdge = Math.min(cumD[i], totalLen - cumD[i]);
+      const edgeFade = smoothstep01((dEdge - stripLen * 0.65) / 1.15);
+      if (edgeFade <= 0.001) continue;
 
-      // Crossing check against all previously placed wires (ignore shared pad endpoints)
       let maxStack = 0;
-      if (dEdge > 1.05) {
-        for (let s = 0; s < placedSegs2D.length; s++) {
-          const seg = placedSegs2D[s];
-          const dCross = distPointToSeg2D(px, py, seg.ax, seg.ay, seg.bx, seg.by);
-          if (dCross < 1.15) {
-            // Smooth cosine hump clearing the lower 0.55 mm wire
-            const u = Math.max(0, 1 - dCross / 1.15);
-            const hump = 0.5 * (1 - Math.cos(u * Math.PI));
-            const neededZ = seg.z - (SPECS.WIRE_OD + 0.08) * hump;
-            const lift = zFlat - neededZ;
-            if (lift > maxStack) maxStack = lift;
-          }
+      for (let s = 0; s < placedSegs2D.length; s++) {
+        const seg = placedSegs2D[s];
+        // Two wires converging into the same solder pad meet at the fillet rather than jumping vertically
+        if (Math.hypot(px - pStart2[0], py - pStart2[1]) < 1.65 && (seg.startKey === startKey || seg.endKey === startKey)) continue;
+        if (Math.hypot(px - pEnd2[0], py - pEnd2[1]) < 1.65 && (seg.startKey === endKey || seg.endKey === endKey)) continue;
+        const dCross = distPointToSeg2D(px, py, seg.ax, seg.ay, seg.bx, seg.by);
+        if (dCross < crossOuter) {
+          const u = dCross <= crossInner ? 1.0 : (1.0 - (dCross - crossInner) / (crossOuter - crossInner));
+          const hump = smoothstep01(u);
+          const neededZ = seg.z - (SPECS.WIRE_OD + 0.04) * hump;
+          const lift = Math.min(maxTotalLift, Math.max(0, zFlat - neededZ)) * edgeFade;
+          if (lift > maxStack) maxStack = lift;
         }
       }
+      rawLifts[i] = maxStack;
+    }
 
-      // Smooth ramp down from jacket into bare tinned copper inside the solder fillet
-      let z = zFlat - maxStack;
+    // Pass 2: Slope-limiting relaxation + smoothing so every crossing arch bends gently without steep cliffs
+    let lifts = rawLifts.slice();
+    const maxRisePerMm = 0.62;
+    for (let i = 1; i < lifts.length; i++) {
+      const ds = cumD[i] - cumD[i - 1];
+      lifts[i] = Math.max(lifts[i], lifts[i - 1] - maxRisePerMm * ds);
+    }
+    for (let i = lifts.length - 2; i >= 0; i--) {
+      const ds = cumD[i + 1] - cumD[i];
+      lifts[i] = Math.max(lifts[i], lifts[i + 1] - maxRisePerMm * ds);
+    }
+    for (let i = 0; i < lifts.length; i++) {
+      const dEdge = Math.min(cumD[i], totalLen - cumD[i]);
+      lifts[i] *= smoothstep01((dEdge - stripLen * 0.50) / 1.05);
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      const next = lifts.slice();
+      for (let i = 1; i < lifts.length - 1; i++) {
+        next[i] = lifts[i - 1] * 0.25 + lifts[i] * 0.50 + lifts[i + 1] * 0.25;
+      }
+      lifts = next;
+    }
+
+    // Pass 3: Assemble 3D wire centerline and gently deflect around any adjacent Back passive cylinder
+    const pts3 = [];
+    for (let i = 0; i < pts.length; i++) {
+      let [px, py] = pts[i];
+      const dEdge = Math.min(cumD[i], totalLen - cumD[i]);
+      let z = zFlat - lifts[i];
       if (dEdge < stripLen) {
-        const u = dEdge / Math.max(0.01, stripLen);
-        z = zSolder + (zFlat - zSolder) * (u * u * (3 - 2 * u));
+        const s = smoothstep01(dEdge / Math.max(0.01, stripLen));
+        z = zSolder + (z - zSolder) * s;
+      }
+      // Physical lateral clearance around Back axial passive bodies (e.g. 330R resistor at Col 10)
+      if (passiveObstacles && dEdge > stripLen + 0.25) {
+        const bodyFade = smoothstep01((dEdge - stripLen - 0.25) / 0.80);
+        for (let oi = 0; oi < passiveObstacles.length; oi++) {
+          const ob = passiveObstacles[oi];
+          if (py >= ob.y0 - rIns && py <= ob.y1 + rIns) {
+            const dx = px - ob.cx;
+            const dz = z - ob.cz;
+            const dist = Math.hypot(dx, dz);
+            const minClear = ob.r + rIns + 0.05;
+            if (dist < minClear && Math.abs(dx) > 0.05) {
+              const reqDx = Math.sqrt(Math.max(0, minClear * minClear - dz * dz));
+              const targetX = ob.cx + Math.sign(dx) * reqDx;
+              px = px + (targetX - px) * bodyFade;
+            }
+          }
+        }
       }
       pts3.push([px, py, z]);
     }
 
-    // Record this wire's 2D footprint so later wires automatically arch over it!
+    // Recompute exact 3D arc-length along pts3 for zero-gap parametric slicing
+    const cumD3 = computeCumDist3D(pts3);
+    const totalLen3 = cumD3[cumD3.length - 1];
+    const stripLen3 = Math.min(SPECS.WIRE_STRIP_LEN, totalLen3 * 0.26);
+
+    // Record this wire's jacket footprint so later crossing wires arch smoothly over it
     for (let i = 0; i < pts3.length - 1; i++) {
       const a = pts3[i], b = pts3[i + 1];
-      if (cumD[i] > 0.9 && totalLen - cumD[i + 1] > 0.9) {
-        placedSegs2D.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], z: (a[2] + b[2]) / 2 });
+      if (cumD3[i] >= stripLen3 * 0.85 && totalLen3 - cumD3[i + 1] >= stripLen3 * 0.85) {
+        placedSegs2D.push({ ax: a[0], ay: a[1], bx: b[0], by: b[1], z: (a[2] + b[2]) / 2, startKey, endKey });
       }
     }
 
-    // Split 3D path into: [Start Bare Tinned End] + [Colored PVC Jacket] + [End Bare Tinned End]
+    // Exact parametric split with +0.16 mm bare-copper overlap INSIDE each cut PVC sleeve end:
+    // Guarantees 0.000 mm air gap and 100% intact insulation on every wire of every length!
     const metalCol = [0.87, 0.91, 0.96];
-    const bareStartPts = [];
-    const jacketPts = [];
-    const bareEndPts = [];
-
-    for (let i = 0; i < pts3.length; i++) {
-      const d0 = cumD[i];
-      const d1 = totalLen - d0;
-      if (d0 <= stripLen) {
-        bareStartPts.push(pts3[i]);
-      }
-      if (d0 >= stripLen - 0.15 && d1 >= stripLen - 0.15) {
-        jacketPts.push(pts3[i]);
-      }
-      if (d1 <= stripLen) {
-        bareEndPts.push(pts3[i]);
-      }
-    }
+    const bareOverlap = Math.min(0.16, Math.max(0.06, (totalLen3 - 2 * stripLen3) * 0.25));
+    const bareStartPts = slicePolyline3D(pts3, cumD3, 0, Math.min(totalLen3, stripLen3 + bareOverlap));
+    const jacketPts    = slicePolyline3D(pts3, cumD3, stripLen3, totalLen3 - stripLen3);
+    const bareEndPts   = slicePolyline3D(pts3, cumD3, Math.max(0, totalLen3 - stripLen3 - bareOverlap), totalLen3);
 
     if (bareStartPts.length >= 2) {
       addTubePath(bareStartPts, rCore, metalCol, 6, { metal: 0.95 });
     }
     if (jacketPts.length >= 2) {
       addTubePath(jacketPts, rIns, meta.col, 8, { metal: 0.12 });
-    } else {
-      // Very short direct pad-to-pad bridge
-      addTubePath(pts3, rCore * 1.15, metalCol, 6, { metal: 0.95 });
     }
     if (bareEndPts.length >= 2) {
       addTubePath(bareEndPts, rCore, metalCol, 6, { metal: 0.95 });
     }
 
-    // Small solder fillet anchor at pad endpoints if not already covered
-    const startKey = `${meta.c0},${meta.r0}`;
-    const endKey = `${meta.c1},${meta.r1}`;
+    // Guarantee every wire endpoint lands inside a real Back solder fillet (never over an open dark hole!)
+    if (backFilletKeys) {
+      if (!backFilletKeys.has(startKey)) {
+        addSolderFillet(pts3[0][0], pts3[0][1], zBoardSurface, -1, 0.74, 0.64);
+        backFilletKeys.add(startKey);
+      }
+      if (!backFilletKeys.has(endKey)) {
+        const last = pts3[pts3.length - 1];
+        addSolderFillet(last[0], last[1], zBoardSurface, -1, 0.74, 0.64);
+        backFilletKeys.add(endKey);
+      }
+    }
+
     wireTargets.push({
       net: meta.net,
       colorName: meta.colorName,
@@ -811,7 +1011,7 @@
       toLabel: padMap.get(endKey) || Sim.fmtCoord(Math.round(meta.c1), Math.round(meta.r1)),
       fromCoord: [meta.c0, meta.r0],
       toCoord: [meta.c1, meta.r1],
-      lengthMm: totalLen + 2.0, // includes stripped lead wrap allowance
+      lengthMm: totalLen3 + 2.0, // includes stripped lead wrap allowance
       pts3,
     });
   }
@@ -844,6 +1044,15 @@
     const METAL_TIN   = [0.82, 0.86, 0.91];
     const METAL_STEEL = [0.76, 0.80, 0.86];
     const METAL_GOLD  = [0.86, 0.72, 0.36];
+
+    // Track every Back-side solder fillet & Back axial passive body so every wire lands in
+    // a real solder joint and clears every component body cleanly!
+    const backFilletKeys = new Set();
+    const passiveObstacles = [];
+    const addBackFillet = (c, r, rBase, height) => {
+      addSolderFillet(mmX(c), mmY(r), -HALF_T, -1, rBase, height);
+      backFilletKeys.add(`${c},${r}`);
+    };
 
     // --- 1. 40.00 x 60.00 x 1.60 mm DOUBLE-SIDED FR-4 PERFBOARD ---
     const pcbAlpha = worldState.ghostPcb ? 0.28 : 1.0;
@@ -919,10 +1128,10 @@
         // 4 flat stamped-metal bent legs extending from housing sides into the 4 pads
         comp.pins.forEach(p => {
           const px = mmX(p.coord[0]), py = mmY(p.coord[1]);
-          const sx = cx + Math.sign(px - cx) * 2.85;
+          const sx = cx + Math.sign(px - cx) * 2.75;
           const sy = py;
-          addBentLead(sx, sy, bz + 0.65, px, py, -HALF_T - 0.1, 0.24, METAL_TIN);
-          addSolderFillet(px, py, -HALF_T, -1, 0.76, 0.72);
+          addBentLead(sx, sy, bz + 0.65, px, py, -HALF_T - 0.25, 0.24, METAL_TIN);
+          addBackFillet(p.coord[0], p.coord[1], 0.76, 0.72);
         });
         // Black thermoplastic base (6.00 x 6.00 x 3.00 mm)
         addBox(cx, cy, bz + SPECS.BTN_BASE_H / 2, SPECS.BTN_W, SPECS.BTN_W, SPECS.BTN_BASE_H, [0.11, 0.13, 0.17]);
@@ -949,8 +1158,10 @@
         const bz = HALF_T + zFrontCtrl;
         comp.pins.forEach(p => {
           const px = mmX(p.coord[0]), py = mmY(p.coord[1]);
-          addBox(px, py, (HALF_T + bz) / 2, 0.60, 0.30, Math.abs(bz - HALF_T) + 1.8, METAL_TIN, { metal: 0.90 });
-          addSolderFillet(px, py, -HALF_T, -1, 0.76, 0.72);
+          const zPinTop = bz + 0.50;
+          const zPinBot = -HALF_T - 0.30;
+          addBox(px, py, (zPinTop + zPinBot) / 2, 0.60, 0.30, zPinTop - zPinBot, METAL_TIN, { metal: 0.90 });
+          addBackFillet(p.coord[0], p.coord[1], 0.76, 0.72);
         });
         // Inner dark phenolic base + brushed sheet-metal shell
         addBox(cx, cy, bz + 0.5, SPECS.SW_W - 0.4, SPECS.SW_D - 0.3, 1.0, [0.12, 0.11, 0.10]);
@@ -1011,7 +1222,7 @@
 
           // Color-coded pin ring on front pad + authentic back 60/40 solder fillet cone
           addDiscZ(hx, hy, HALF_T + 0.06, 0.62, 1, 10, pinColMap[pName]);
-          addSolderFillet(hx, hy, -HALF_T, -1, 0.78, 0.76);
+          addBackFillet(pc, pr, 0.78, 0.76);
         });
 
         // Exact Worldsemi WS2812D-F5 milky diffused epoxy body:
@@ -1066,7 +1277,9 @@
 
         comp.pins.forEach(p => {
           const px = mmX(p.coord[0]), py = mmY(p.coord[1]);
-          addBox(px, py, (HALF_T + bz - sh) / 2, 0.50, 0.28, Math.abs(bz - HALF_T) + sh + 0.5, METAL_TIN, { metal: 0.88 });
+          const zPinTop = HALF_T + 0.25;
+          const zPinBot = bz - sh + 0.05;
+          addBox(px, py, (zPinTop + zPinBot) / 2, 0.50, 0.28, zPinTop - zPinBot, METAL_TIN, { metal: 0.88 });
           addBox(px, py, bz - sh - 0.04, 0.95, 0.95, 0.14, [0.76, 0.68, 0.42], { metal: 0.85 });
           addSolderFillet(px, py, HALF_T, 1, 0.68, 0.46);
 
@@ -1083,12 +1296,13 @@
           if (vis.stepId < br.minStep) return;
           const x1 = mmX(br.from[0]), y1 = mmY(br.from[1]);
           const x2 = mmX(br.to[0]),   y2 = mmY(br.to[1]);
-          addTubePath([[x1, y1, HALF_T + 0.22], [x2, y2, HALF_T + 0.22]], 0.28, METAL_TIN, 6, { metal: 0.94 });
+          addTubePath([[x1, y1, HALF_T + 0.22], [x2, y2, HALF_T + 0.22]], 0.28, METAL_TIN, 8, { metal: 0.94 });
           if (br.to[1] === 8) {
             // Bare clipped-lead breakout post passing through Row H (07H/08H/09H) to Back face
-            addCylinder(x2, y2, HALF_T + 0.22, x2, y2, -HALF_T - 0.35, 0.25, 0.25, 6, METAL_TIN, { metal: 0.92 });
+            addSphere(x2, y2, HALF_T + 0.22, 0.28, 0.28, 0.28, 5, 8, METAL_TIN, { metal: 0.94 });
+            addCylinder(x2, y2, HALF_T + 0.22, x2, y2, -HALF_T - 0.35, 0.25, 0.25, 8, METAL_TIN, { metal: 0.92 });
             addSolderFillet(x2, y2, HALF_T, 1, 0.64, 0.42);
-            addSolderFillet(x2, y2, -HALF_T, -1, 0.68, 0.56);
+            addBackFillet(br.to[0], br.to[1], 0.72, 0.60);
           }
         });
 
@@ -1107,9 +1321,11 @@
         const comp = COMPS.cap100nf;
         const x = mmX(5), y1 = mmY(10), y2 = mmY(12);
         const cy = (y1 + y2) / 2;
-        [y1, y2].forEach(py => {
-          addBentLead(x, cy + (py - cy) * 0.45, bz - 1.35, x, py, HALF_T + 0.1, 0.25, METAL_TIN);
+        [[10, y1], [12, y2]].forEach(([row, py]) => {
+          addBentLead(x, cy + (py - cy) * 0.42, bz - 1.50, x, py, HALF_T + 0.20, 0.25, METAL_TIN);
           addSolderFillet(x, py, HALF_T, 1, 0.66, 0.45);
+          // Through-hole solder wick before wiring; full Back fillet once Phase 3 wires attach
+          addBackFillet(5, row, vis.traces ? 0.74 : 0.58, vis.traces ? 0.64 : 0.34);
         });
         // Standing upright lenticular ceramic disc (2.5 mm thick along X, 4.8 mm diameter in Y-Z plane!)
         addSphere(x, cy, bz - 3.10, SPECS.CAP104_T / 2, SPECS.CAP104_D / 2, SPECS.CAP104_D / 2, 10, 18, [0.87, 0.53, 0.09]);
@@ -1121,15 +1337,18 @@
         const comp = COMPS.resistor;
         const x = mmX(10), y1 = mmY(9), y2 = mmY(12);
         const cy = (y1 + y2) / 2;
-        const zR = bz - 1.30;
+        const zR = bz - 1.75; // +0.60 mm clearance under body so 30 AWG wires route cleanly beneath/beside
         const rBody = [0.22, 0.65, 0.90];
-        addBentLead(x, cy + SPECS.RES_L / 2, zR, x, y1, HALF_T + 0.1, SPECS.RES_LEAD_D / 2, METAL_TIN);
-        addBentLead(x, cy - SPECS.RES_L / 2, zR, x, y2, HALF_T + 0.1, SPECS.RES_LEAD_D / 2, METAL_TIN);
+        const hl = SPECS.RES_L / 2;
+        addBentLead(x, cy + hl - 0.25, zR, x, y1, HALF_T + 0.20, SPECS.RES_LEAD_D / 2, METAL_TIN);
+        addBentLead(x, cy - hl + 0.25, zR, x, y2, HALF_T + 0.20, SPECS.RES_LEAD_D / 2, METAL_TIN);
         addSolderFillet(x, y1, HALF_T, 1, 0.66, 0.45);
         addSolderFillet(x, y2, HALF_T, 1, 0.66, 0.45);
+        addBackFillet(10, 9,  vis.traces ? 0.74 : 0.58, vis.traces ? 0.64 : 0.34);
+        addBackFillet(10, 12, 0.58, 0.34);
+        passiveObstacles.push({ cx: x, cz: zR, y0: cy - hl, y1: cy + hl, r: SPECS.RES_D_END / 2 });
 
         // End bulbous caps + tapered waist (exact 6.30 mm total length)
-        const hl = SPECS.RES_L / 2;
         addCylinder(x, cy - hl,        zR, x, cy - hl + 1.05, zR, SPECS.RES_D_END / 2, SPECS.RES_D_END / 2, 18, rBody);
         addCylinder(x, cy - hl + 1.05, zR, x, cy - hl + 1.55, zR, SPECS.RES_D_END / 2, SPECS.RES_D_MID / 2, 18, rBody, { cap0: false, cap1: false });
         addCylinder(x, cy - hl + 1.55, zR, x, cy + hl - 1.55, zR, SPECS.RES_D_MID / 2, SPECS.RES_D_MID / 2, 18, rBody, { cap0: false, cap1: false });
@@ -1154,11 +1373,14 @@
         const comp = COMPS.diode;
         const x = mmX(2), yK = mmY(14), yA = mmY(17);
         const cy = (yK + yA) / 2;
-        const zD = bz - 1.45;
-        addBentLead(x, cy + SPECS.DIODE_L / 2, zD, x, yK, HALF_T + 0.1, SPECS.DIODE_LEAD_D / 2, METAL_TIN);
-        addBentLead(x, cy - SPECS.DIODE_L / 2, zD, x, yA, HALF_T + 0.1, SPECS.DIODE_LEAD_D / 2, METAL_TIN);
+        const zD = bz - 1.65;
+        addBentLead(x, cy + SPECS.DIODE_L / 2 - 0.25, zD, x, yK, HALF_T + 0.20, SPECS.DIODE_LEAD_D / 2, METAL_TIN);
+        addBentLead(x, cy - SPECS.DIODE_L / 2 + 0.25, zD, x, yA, HALF_T + 0.20, SPECS.DIODE_LEAD_D / 2, METAL_TIN);
         addSolderFillet(x, yK, HALF_T, 1, 0.72, 0.48);
         addSolderFillet(x, yA, HALF_T, 1, 0.72, 0.48);
+        addBackFillet(2, 14, vis.traces ? 0.78 : 0.62, vis.traces ? 0.68 : 0.38);
+        addBackFillet(2, 17, vis.traces ? 0.78 : 0.62, vis.traces ? 0.68 : 0.38);
+        passiveObstacles.push({ cx: x, cz: zD, y0: cy - SPECS.DIODE_L / 2, y1: cy + SPECS.DIODE_L / 2, r: SPECS.DIODE_D / 2 });
 
         addCylinder(x, cy - SPECS.DIODE_L / 2, zD, x, cy + SPECS.DIODE_L / 2, zD, SPECS.DIODE_D / 2, SPECS.DIODE_D / 2, 20, [0.10, 0.11, 0.13]);
         // Silver-grey Cathode band (1.00 mm wide) at upper 02N end
@@ -1176,26 +1398,29 @@
 
         addSolderFillet(x, yP, HALF_T, 1, 0.68, 0.46);
         addSolderFillet(x, yN, HALF_T, 1, 0.68, 0.46);
+        addBackFillet(14, 15, vis.traces ? 0.74 : 0.60, vis.traces ? 0.64 : 0.36);
+        addBackFillet(14, 16, vis.traces ? 0.74 : 0.60, vis.traces ? 0.64 : 0.36);
 
         if (!foldedUp) {
           const cy = (yP + yN) / 2;
           const zBase = bz - 2.00;
           const zTop = zBase - SPECS.CAP470_L;
-          addCylinder(x, yP, HALF_T + 0.1, x, yP, zBase, SPECS.CAP470_LEAD_D / 2, SPECS.CAP470_LEAD_D / 2, 8, METAL_TIN, { metal: 0.90 });
-          addCylinder(x, yN, HALF_T + 0.1, x, yN, zBase, SPECS.CAP470_LEAD_D / 2, SPECS.CAP470_LEAD_D / 2, 8, METAL_TIN, { metal: 0.90 });
+          addCylinder(x, yP, HALF_T + 0.20, x, yP, zBase - 0.30, SPECS.CAP470_LEAD_D / 2, SPECS.CAP470_LEAD_D / 2, 10, METAL_TIN, { metal: 0.90 });
+          addCylinder(x, yN, HALF_T + 0.20, x, yN, zBase - 0.30, SPECS.CAP470_LEAD_D / 2, SPECS.CAP470_LEAD_D / 2, 10, METAL_TIN, { metal: 0.90 });
           addCylinder(x, cy, zBase, x, cy, zTop + 0.30, rCap, rCap, 24, capBlk, { metal: 0.20 });
           addCylinder(x, cy, zTop + 0.30, x, cy, zTop, rCap - 0.10, rCap - 0.25, 24, [0.84, 0.88, 0.92], { metal: 0.94 });
           // Vertical (-) side stripe panel along negative (yN = -Y) side of sleeve
           addBox(x, cy - rCap + 0.15, (zBase + zTop) / 2, 1.85, 0.45, SPECS.CAP470_L - 1.2, [0.80, 0.85, 0.90]);
           hitTargets.push({ x, y: cy, z: (zBase + zTop) / 2, r: 4.8, item: comp, action: 'comp' });
         } else {
-          const zC = bz - rCap - 0.15;
-          const yBotCan = yP + 1.20;
+          // Folded 90 deg UPWARD with +0.95 mm underside clearance so 30 AWG Red/Black wires pass cleanly underneath!
+          const zC = bz - rCap - 0.95;
+          const yBotCan = yP + 1.35;
           const yTopCan = yBotCan + SPECS.CAP470_L;
           const cy = (yBotCan + yTopCan) / 2;
 
-          addBentLead(x - 0.8, yBotCan + 0.4, zC + 0.6, x, yP, HALF_T + 0.1, SPECS.CAP470_LEAD_D / 2, METAL_TIN);
-          addBentLead(x + 0.8, yBotCan + 0.4, zC - 0.6, x, yN, HALF_T + 0.1, SPECS.CAP470_LEAD_D / 2, METAL_TIN);
+          addBentLead(x - 0.70, yBotCan + 0.50, zC + 0.65, x, yP, HALF_T + 0.20, SPECS.CAP470_LEAD_D / 2, METAL_TIN);
+          addBentLead(x + 0.70, yBotCan + 0.50, zC - 0.65, x, yN, HALF_T + 0.20, SPECS.CAP470_LEAD_D / 2, METAL_TIN);
 
           addCylinder(x, yBotCan,        zC, x, yBotCan + 1.10, zC, rCap - 0.12, rCap, 24, [0.14, 0.15, 0.18]);
           addCylinder(x, yBotCan + 1.10, zC, x, yBotCan + 1.55, zC, rCap, rCap - 0.22, 24, capBlk, { cap0: false, cap1: false });
@@ -1214,8 +1439,8 @@
         const p1x = mmX(7), p2x = mmX(10), py = mmY(20);
         addDiscZ(p1x, py, -HALF_T - 0.09, 1.10, -1, 14, [0.94, 0.27, 0.27]);
         addDiscZ(p2x, py, -HALF_T - 0.09, 1.10, -1, 14, [0.22, 0.74, 0.97]);
-        addSolderFillet(p1x, py, -HALF_T, -1, 0.76, 0.70);
-        addSolderFillet(p2x, py, -HALF_T, -1, 0.76, 0.70);
+        addBackFillet(7,  20, 0.76, 0.70);
+        addBackFillet(10, 20, 0.76, 0.70);
         hitTargets.push({ x: (p1x + p2x) / 2, y: py, z: -HALF_T - 0.5, r: 3.6, item: comp, action: 'comp' });
       }
     }
@@ -1246,7 +1471,9 @@
               placedSegs2D,
               -HALF_T,
               zTraces,
-              padMap
+              padMap,
+              passiveObstacles,
+              backFilletKeys
             );
           });
         });
@@ -1289,19 +1516,18 @@
 
     // Steps 17–19: Visible ~6 cm flying battery pigtails emerging from 07T & 10T out the LEFT edge (+X in 3D / Col 14 in Back view)
     if (vis.stepId >= 17 && !vis.holders) {
-      const rBatt = SPECS.BATT_WIRE_OD / 2;
-      addTubePath([
-        [mmX(7), mmY(20), -HALF_T - 0.2],
-        [mmX(7) + 1.5, mmY(20) - 0.8, -HALF_T - 0.75],
-        [14.0, mmY(20) - 1.2, -HALF_T - 0.9],
-        [23.5, mmY(19.2), -HALF_T - 1.4],
-      ], rBatt, [0.94, 0.96, 0.98], 8);
-      addTubePath([
-        [mmX(10), mmY(20), -HALF_T - 0.2],
-        [mmX(10) + 1.5, mmY(20) + 0.6, -HALF_T - 0.75],
-        [14.5, mmY(19.0), -HALF_T - 0.9],
-        [23.5, mmY(17.5), -HALF_T - 1.4],
-      ], rBatt, [0.11, 0.13, 0.17], 8);
+      addInsulatedBatteryLead([
+        [mmX(7), mmY(20), -HALF_T - 0.22],
+        [mmX(7) + 1.5, mmY(20) - 0.8, -HALF_T - 0.78],
+        [14.0, mmY(20) - 1.2, -HALF_T - 0.95],
+        [23.5, mmY(19.2), -HALF_T - 1.40],
+      ], [0.94, 0.96, 0.98], 0.75, 1.35);
+      addInsulatedBatteryLead([
+        [mmX(10), mmY(20), -HALF_T - 0.22],
+        [mmX(10) + 1.5, mmY(20) + 0.6, -HALF_T - 0.78],
+        [14.5, mmY(19.0), -HALF_T - 0.95],
+        [23.5, mmY(17.5), -HALF_T - 1.40],
+      ], [0.11, 0.13, 0.17], 0.75, 1.35);
     }
 
     // --- 8. REAR POWER STAGE: THIN ADHESIVE + TWIN 23.0 mm x 8.0 mm CR2032 HOLDERS (PUSHED ~0.5 mm TO EDGES!) ---
@@ -1313,8 +1539,8 @@
         addBox(0, ly, (zTapeTop + hz) / 2, 18.0, 12.0, 0.30, [0.85, 0.87, 0.90]);
         addBox(0, ly, hz - 2.2, 21.0, 14.5, 4.4, [0.18, 0.22, 0.30], { metal: 0.55 });
         addBox(0, ly + 6.5, hz - 2.2, 18.0, 2.0, 4.6, [0.90, 0.62, 0.08], { alpha: 0.72 });
-        addTubePath([[-2.0, ly - 7.0, hz - 2.2], [mmX(7), mmY(20), hz - 1.2], [mmX(7), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.94, 0.96, 0.98], 8);
-        addTubePath([[ 2.0, ly - 7.0, hz - 2.2], [mmX(10), mmY(20), hz - 1.2], [mmX(10), mmY(20), -HALF_T - 0.2]], SPECS.BATT_WIRE_OD / 2, [0.11, 0.13, 0.17], 8);
+        addInsulatedBatteryLead([[-2.0, ly - 7.0, hz - 2.2], [mmX(7), mmY(20), hz - 1.2], [mmX(7), mmY(20), -HALF_T - 0.22]], [0.94, 0.96, 0.98], 0, 0.75);
+        addInsulatedBatteryLead([[ 2.0, ly - 7.0, hz - 2.2], [mmX(10), mmY(20), hz - 1.2], [mmX(10), mmY(20), -HALF_T - 0.22]], [0.11, 0.13, 0.17], 0, 0.75);
         hitTargets.push({ x: 0, y: ly, z: hz - 2.2, r: 9.0, item: COMPS.backBatteryPack, action: 'comp' });
       } else {
         // Pushed ~0.5 mm from Top (+30) & Bottom (-30) PCB edges -> 13.00 mm open center bay!
@@ -1335,55 +1561,57 @@
           // Exact IEC 20.00 x 3.20 mm brushed stainless Energizer ECR2032 cell seated inside rim
           addCylinder(0, cy, hz - 2.60, 0, cy, hz - 2.60 - SPECS.CELL_H, rCell, rCell, 32, [0.80, 0.84, 0.90], { metal: 0.94 });
           addCylinder(0, cy, hz - 5.80, 0, cy, hz - 6.00, rCell, rCell - 0.45, 32, [0.86, 0.90, 0.95], { metal: 0.96 });
-          // Bent-flat underside PCB pins (bent 90 deg outward once only)
+          // Bent-flat underside PCB pins (bent 90 deg radially outward past circular rim ONCE ONLY) + vertical stems into holder!
           const zPin = hz + 0.16;
-          const posStartX = tabDir * (rHold + 0.8);
+          const zStemIn = hz - 0.50;
+          const posStartX = tabDir * (rHold + 0.6);
           const posEndX   = tabDir * (rHold + 2.8);
-          const negStartX = -tabDir * (rHold - 3.1);
-          const negEndX   = -tabDir * (rHold - 0.3);
+          const negStartX = -tabDir * (rHold - 2.6);
+          const negEndX   = -tabDir * (rHold + 1.1);
+          addBox(posStartX, cy, (zStemIn + zPin) / 2, 0.36, 1.0, Math.abs(zPin - zStemIn), METAL_TIN, { metal: 0.92 });
+          addBox(negStartX, cy, (zStemIn + zPin) / 2, 0.36, 1.0, Math.abs(zPin - zStemIn), METAL_TIN, { metal: 0.92 });
           addBox((posStartX + posEndX) / 2, cy, zPin, Math.abs(posEndX - posStartX), 1.0, 0.24, METAL_TIN, { metal: 0.92 });
           addBox((negStartX + negEndX) / 2, cy, zPin, Math.abs(negEndX - negStartX), 1.0, 0.24, METAL_TIN, { metal: 0.92 });
-          addSphere(posEndX - tabDir * 0.4, cy, zPin + 0.06, 0.56, 0.56, 0.34, 5, 10, METAL_TIN, { metal: 0.95 });
-          addSphere(negEndX + tabDir * 0.4, cy, zPin + 0.06, 0.56, 0.56, 0.34, 5, 10, METAL_TIN, { metal: 0.95 });
+          addSphere(posEndX - tabDir * 0.45, cy, zPin + 0.06, 0.56, 0.56, 0.34, 5, 10, METAL_TIN, { metal: 0.95 });
+          addSphere(negEndX + tabDir * 0.45, cy, zPin + 0.06, 0.56, 0.56, 0.34, 5, 10, METAL_TIN, { metal: 0.95 });
 
           hitTargets.push({ x: 0, y: cy, z: hz - 4.0, r: 9.8, item: COMPS.backBatteryPack, action: 'comp' });
         });
 
-        // Physical insulated series & power leads (ZERO 470uF cap penetration!)
-        const rBatt = SPECS.BATT_WIRE_OD / 2;
-        const rCore = SPECS.WIRE_CORE_D / 2;
+        // Physical insulated series & power leads (ZERO holder / 470uF cap penetration & 0.000 mm seam gap!)
         const zPin = hz + 0.20;
+        const zFrontOfH2 = -HALF_T - 0.82 + zHolders * 0.18; // cleanly between PCB wires (-1.38) and bottom holder base (-2.39)
+        const posBlob = rHold + 2.35; // 13.85 mm (exact center of + solder blob)
+        const negBlob = rHold + 0.65; // 12.15 mm (exact center of - solder blob, outside circular rim!)
+
         // 1. Series link (Green): Top Holder (+) (-X) -> Bottom Holder (-) (-X)
-        const seriesPts = [
-          [-(rHold + 2.4), yH1, zPin],
-          [-(rHold + 3.4), yH1 - 2.5, hz - 0.3],
-          [-(rHold + 3.4), 0, hz - 0.3],
-          [-(rHold + 2.0), yH2 + 2.2, zPin],
-          [-(rHold - 0.7), yH2, zPin],
-        ];
-        addTubePath(seriesPts, rBatt, [0.12, 0.78, 0.34], 8);
+        addInsulatedBatteryLead([
+          [-posBlob, yH1, zPin],
+          [-(rHold + 3.4), yH1 - 2.6, hz - 0.25],
+          [-(rHold + 3.4), 0, hz - 0.25],
+          [-(rHold + 2.8), yH2 + 2.6, zPin],
+          [-negBlob, yH2, zPin],
+        ], [0.12, 0.78, 0.34], 0.68, 0.68);
 
-        // 2. BATT+ White (4-col Red) lead: Bottom Holder (+) (+X) -> routed to 07T pigtail!
-        const battPosPts = [
-          [rHold + 2.4, yH2, zPin],
-          [rHold + 3.0, yH2 - 4.2, hz - 0.2],
-          [8.0, mmY(19.9), zPin],
-          [mmX(7) + 0.8, mmY(20), -HALF_T - 0.55],
-        ];
-        addTubePath(battPosPts, rBatt, [0.94, 0.96, 0.98], 8);
-        addTubePath([[mmX(7) + 0.8, mmY(20), -HALF_T - 0.55], [mmX(7), mmY(20), -HALF_T - 0.2]], rCore * 1.2, METAL_TIN, 6, { metal: 0.95 });
+        // 2. BATT+ White (4-col Red) lead: Bottom Holder (+) (+X) -> cleanly routed in front of H2 to 07T!
+        addInsulatedBatteryLead([
+          [posBlob, yH2, zPin],
+          [rHold + 3.0, yH2 - 4.2, zFrontOfH2],
+          [8.0, mmY(20) - 0.4, zFrontOfH2],
+          [mmX(7) + 1.4, mmY(20), -HALF_T - 0.52],
+          [mmX(7), mmY(20), -HALF_T - 0.22],
+        ], [0.94, 0.96, 0.98], 0.68, 0.75);
 
-        // 3. BATT- Black (4-col Blue) lead: Top Holder (-) (+X) -> routed at x=+12.4 CLEAR of 470uF (+13.51) -> 10T!
-        const battNegPts = [
-          [rHold - 0.7, yH1, zPin],
-          [12.4, yH1 - 2.2, zPin],
-          [12.4, -10.8, zPin],
-          [10.2, -14.0, zPin],
-          [8.5, mmY(19.6), zPin],
-          [mmX(10) + 0.8, mmY(20), -HALF_T - 0.55],
-        ];
-        addTubePath(battNegPts, rBatt, [0.11, 0.13, 0.17], 8);
-        addTubePath([[mmX(10) + 0.8, mmY(20), -HALF_T - 0.55], [mmX(10), mmY(20), -HALF_T - 0.2]], rCore * 1.2, METAL_TIN, 6, { metal: 0.95 });
+        // 3. BATT- Black (4-col Blue) lead: Top Holder (-) (+X) -> x=+12.55 CLEAR of H1 (11.50) & 470uF (13.51) -> 10T!
+        addInsulatedBatteryLead([
+          [negBlob, yH1, zPin],
+          [12.55, yH1 - 2.4, zPin],
+          [12.55, -10.5, zPin],
+          [12.55, -14.2, zFrontOfH2],
+          [10.2, mmY(19.5), zFrontOfH2],
+          [mmX(10) + 1.4, mmY(20), -HALF_T - 0.52],
+          [mmX(10), mmY(20), -HALF_T - 0.22],
+        ], [0.11, 0.13, 0.17], 0.68, 0.75);
 
         // Translucent amber Kapton strain-relief patches over 07T & 10T
         addBox(mmX(7),  mmY(20), -HALF_T - 0.95 + zKapton * 0.4, 3.0, 3.0, 0.08, [0.94, 0.58, 0.06], { alpha: 0.36 });
