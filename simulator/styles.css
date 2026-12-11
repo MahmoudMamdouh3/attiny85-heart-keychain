@@ -248,10 +248,12 @@ body.tutorial-active.tutorial-wire-step #layerBackComponents {
   opacity: 0.72;
 }
 
-body.tutorial-active.tutorial-stage-back-full #layerBackPowerStage,
 body.tutorial-active.tutorial-stage-back-full #layerLedGlows {
   opacity: 0;
   pointer-events: none;
+}
+body.tutorial-active.tutorial-stage-back-full #layerBackPowerStage {
+  opacity: 0.94;
 }
 body.tutorial-active.tutorial-stage-back-full #layerTracesBack {
   opacity: 0.78;

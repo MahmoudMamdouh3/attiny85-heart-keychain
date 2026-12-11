@@ -121,7 +121,7 @@
           <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-sky-400/45 cursor-pointer select-none transition">
             <input id="layerGnd" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
             <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400 shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">GND 0V<span class="block text-[10px] text-slate-400 font-mono">30AWG Black</span></span>
+            <span class="text-[11px] font-medium text-slate-200 leading-tight">GND 0V<span class="block text-[10px] text-slate-400 font-mono">Blk / 4-col Blu</span></span>
           </label>
           <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-amber-400/45 cursor-pointer select-none transition">
             <input id="layerData" type="checkbox" checked class="accent-amber-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
@@ -162,7 +162,7 @@
       <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3 sm:p-5 shadow-2xl relative flex flex-col items-center justify-center overflow-hidden">
         <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2 px-1">
           <span>
-            Click <strong class="text-purple-300">MODE (01R–03T)</strong> · <strong class="text-emerald-300">PWR (06S–08S)</strong> · <strong class="text-pink-300">COLOR (12R–14T)</strong>
+            Click <strong class="text-purple-300">MODE (01R–04T)</strong> · <strong class="text-emerald-300">PWR (06S–08S)</strong> · <strong class="text-pink-300">COLOR (11R–14T)</strong>
           </span>
           <div class="flex items-center gap-1.5">
             <div id="stage2dZoomBar" class="inline-flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 p-0.5">
@@ -344,11 +344,11 @@
         <div id="inspPinGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
             <div class="text-[11px] font-mono text-emerald-400 font-semibold mb-0.5">Easy Reprogramming Anytime</div>
-            <p class="text-[11px] text-slate-400 leading-snug">Yes! The 8-pin DIP socket (<span class="font-mono text-slate-200">06I–09L</span>) sits in the open 11.5 mm gap between Top &amp; Bottom CR2032 holders—pop the ATtiny85 out to reflash anytime without desoldering or removing the battery holders.</p>
+            <p class="text-[11px] text-slate-400 leading-snug">Yes! The 8-pin DIP socket (<span class="font-mono text-slate-200">06I–09L</span>) sits in the open ~13.0 mm bay between Top &amp; Bottom CR2032 holders—pop the ATtiny85 out to reflash anytime without desoldering or unmounting the battery holders.</p>
           </div>
           <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
             <div class="text-[11px] font-mono text-pink-400 font-semibold mb-0.5">DRC Verified · 0 Pad Hazards</div>
-            <p class="text-[11px] text-slate-400 leading-snug">Zero shared holes and zero back-body overlap across all 12/10 LEDs, 3 front controls, back DIP-8 socket (<span class="font-mono text-slate-200">06I–09L</span>), <span class="font-mono text-slate-200">0.1µF</span> (<span class="font-mono text-slate-200">05J–05L</span>), <span class="font-mono text-slate-200">330Ω</span> (<span class="font-mono text-slate-200">10I–10L</span>), <span class="font-mono text-slate-200">1N4007</span> (<span class="font-mono text-slate-200">02N–02Q</span>), and <span class="font-mono text-slate-200">470µF</span> (<span class="font-mono text-slate-200">14O–14P</span>).</p>
+            <p class="text-[11px] text-slate-400 leading-snug">Zero shared holes, zero socket-plastic soldering (5 flush Front breakout bridges), and zero back-body overlap across all 12/10 LEDs, 3 front controls, DIP-8 socket (<span class="font-mono text-slate-200">06I–09L</span>), upright <span class="font-mono text-slate-200">0.1µF</span> (<span class="font-mono text-slate-200">05J–05L</span>), <span class="font-mono text-slate-200">330Ω</span> (<span class="font-mono text-slate-200">10I–10L</span>), <span class="font-mono text-slate-200">1N4007</span> (<span class="font-mono text-slate-200">02N–02Q</span>), and <span class="font-mono text-slate-200">470µF</span> (<span class="font-mono text-slate-200">14O–14P</span>).</p>
           </div>
         </div>
       </div>
@@ -379,7 +379,7 @@
           <select id="powerSourceSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none focus:border-pink-500 transition cursor-pointer">
             <option value="cr2032_fresh">2× CR2032 — Fresh Cells (+ 1N4007 + 470µF)</option>
             <option value="cr2032_mid">2× CR2032 — Half-Used Cells (Everyday Sag Test)</option>
-            <option value="usb_lipo">5V USB / Protected 3.7V LiPo (Hard Case Only)</option>
+            <option value="usb_lipo">5V USB Bench Supply (or 3.7V LiPo bypassing 1N4007)</option>
           </select>
           <p id="powerSourceSpecs" class="mt-1.5 text-[11px] text-slate-400 leading-snug"></p>
         </div>
@@ -392,28 +392,28 @@
               <span>Safe Mode Limiter (100% CR2032-Safe)</span>
             </label>
             <span id="safeCapPill" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-              Safe Cap Active: 16%
+              Safe Cap Active: 8%
             </span>
           </div>
 
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-mono text-amber-300 font-semibold">
-              Brightness: <span id="valBright" class="text-white">16% (41/255)</span>
+              Brightness: <span id="valBright" class="text-white">8% (20/255)</span>
             </span>
             <button id="btnAutoSafe" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/45 text-emerald-300 text-[11px] font-semibold transition flex items-center gap-1">
               <span>Auto-Safe Brightness</span>
             </button>
           </div>
-          <input id="sliderBright" type="range" min="5" max="100" value="16" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #f59e0b);" />
+          <input id="sliderBright" type="range" min="1" max="100" value="8" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #f59e0b);" />
         </div>
 
         <!-- Live Current, Loaded Voltage Rail & Runtime Telemetry -->
         <div class="mt-3 p-3 rounded-xl bg-slate-950/95 border border-slate-800 space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-baseline gap-2">
-              <span id="currentReadout" class="text-lg font-mono font-bold text-white">24.0 mA</span>
+              <span id="currentReadout" class="text-lg font-mono font-bold text-white">23.8 mA</span>
               <span class="text-[10px] font-mono text-slate-400">
-                (Idle: <span id="idleMaReadout" class="text-slate-300">15.5</span> + RGB: <span id="activeMaReadout" class="text-pink-300">8.5</span>)
+                (Idle: <span id="idleMaReadout" class="text-slate-300">16.5</span> + RGB: <span id="activeMaReadout" class="text-pink-300">7.3</span>)
               </span>
             </div>
             <span id="batterySafetyBadge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
@@ -424,27 +424,27 @@
           <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
             <div class="px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex flex-col">
               <span class="text-[9.5px] text-slate-400">Loaded V_rail</span>
-              <span id="railVoltReadout" class="font-bold text-emerald-300">4.56 V</span>
+              <span id="railVoltReadout" class="font-bold text-emerald-300">4.57 V</span>
             </div>
             <div class="px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex flex-col">
               <span class="text-[9.5px] text-slate-400">Est. Runtime</span>
-              <span id="runtimeReadout" class="font-bold text-sky-300">4.6 hrs</span>
+              <span id="runtimeReadout" class="font-bold text-sky-300">2.1 hrs</span>
             </div>
             <div class="px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex flex-col">
               <span class="text-[9.5px] text-slate-400">Peak Frame</span>
-              <span id="peakCurrentReadout" class="font-bold text-slate-200">38 mA</span>
+              <span id="peakCurrentReadout" class="font-bold text-slate-200">45 mA</span>
             </div>
           </div>
 
           <div class="relative h-3 w-full rounded-full bg-slate-800 overflow-hidden">
             <div id="currentBar" class="h-full rounded-full transition-all duration-100 bg-emerald-400" style="width: 30%;"></div>
             <div id="safeLineMarker" class="absolute top-0 bottom-0 w-0.5 bg-emerald-200/90" style="left: 40%;" title="Safe Continuous Limit"></div>
-            <div id="burstLineMarker" class="absolute top-0 bottom-0 w-0.5 bg-amber-300/90" style="left: 60%;" title="Blue-Sag / Burst Threshold"></div>
+            <div id="burstLineMarker" class="absolute top-0 bottom-0 w-0.5 bg-amber-300/90" style="left: 66%;" title="Blue-Sag / Burst Threshold"></div>
           </div>
 
           <div class="flex justify-between text-[10px] font-mono text-slate-400">
             <span>0 mA</span>
-            <span id="limitLabels" class="text-slate-300">Safe ≤32 mA · Sag ≥48 mA</span>
+            <span id="limitLabels" class="text-slate-300">Safe ≤32 mA · Sag ≥53 mA</span>
             <span>Min V: 3.70 V</span>
           </div>
         </div>
@@ -469,7 +469,7 @@
           <div class="flex items-center justify-between gap-2">
             <div>
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">6 CR2032-Safe Modes</h3>
-              <p class="text-[11px] text-slate-400"><span class="font-mono text-purple-300">MODE</span> (<span class="font-mono">01R–03T</span>) · <span class="font-mono text-pink-300">COLOR</span> (<span class="font-mono">12R–14T</span>)</p>
+              <p class="text-[11px] text-slate-400"><span class="font-mono text-purple-300">MODE</span> (<span class="font-mono">01R–04T</span>) · <span class="font-mono text-pink-300">COLOR</span> (<span class="font-mono">11R–14T</span>)</p>
             </div>
             <div class="flex items-center gap-1.5">
               <button id="btnSimModeBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-purple-300 border border-purple-500/30 transition">
@@ -485,7 +485,7 @@
             <button data-pattern="heartbeat" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-pink-500/15 border-pink-500/55 text-pink-100">
               <div class="flex items-center justify-between mb-0.5">
                 <span class="text-xs font-bold">1. Heartbeat Pulse</span>
-                <span id="capBadge-heartbeat" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-300">Cap 16%</span>
+                <span id="capBadge-heartbeat" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-300">Cap 8%</span>
               </div>
               <p class="text-[11px] text-slate-400">Realistic lub-dub double-thump glow.</p>
             </button>
@@ -493,15 +493,15 @@
             <button data-pattern="sparkle" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
               <div class="flex items-center justify-between mb-0.5">
                 <span class="text-xs font-bold">2. Pink Sparkle</span>
-                <span id="capBadge-sparkle" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Cap 28%</span>
+                <span id="capBadge-sparkle" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Cap 30%</span>
               </div>
-              <p class="text-[11px] text-slate-400">Twinkling glints — brightest for coin cells!</p>
+              <p class="text-[11px] text-slate-400">Low-duty glints — brightest for CR2032!</p>
             </button>
 
             <button data-pattern="chase" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
               <div class="flex items-center justify-between mb-0.5">
                 <span class="text-xs font-bold">3. Clockwise Chase</span>
-                <span id="capBadge-chase" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Cap 32%</span>
+                <span id="capBadge-chase" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Cap 19%</span>
               </div>
               <p class="text-[11px] text-slate-400">Smooth 3-LED glowing tail around rim.</p>
             </button>
@@ -509,15 +509,15 @@
             <button data-pattern="twincomets" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
               <div class="flex items-center justify-between mb-0.5">
                 <span class="text-xs font-bold">4. Twin Comets</span>
-                <span id="capBadge-twincomets" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">Cap 24%</span>
+                <span id="capBadge-twincomets" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">Cap 11%</span>
               </div>
-              <p class="text-[11px] text-slate-400">Two opposite comets racing 180° apart.</p>
+              <p class="text-[11px] text-slate-400">Two opposite 3-LED comets 180° apart.</p>
             </button>
 
             <button data-pattern="symfill" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
               <div class="flex items-center justify-between mb-0.5">
                 <span class="text-xs font-bold">5. Symmetric Fill</span>
-                <span id="capBadge-symfill" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">Cap 14%</span>
+                <span id="capBadge-symfill" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">Cap 6%</span>
               </div>
               <p class="text-[11px] text-slate-400">Fills Tip 0 up both halves to Top Dip.</p>
             </button>
@@ -525,7 +525,7 @@
             <button data-pattern="solid" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
               <div class="flex items-center justify-between mb-0.5">
                 <span class="text-xs font-bold">6. Solid Glow</span>
-                <span id="capBadge-solid" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">Cap 8%</span>
+                <span id="capBadge-solid" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">Cap 4%</span>
               </div>
               <p class="text-[11px] text-slate-400">All LEDs steady on (auto-capped safe).</p>
             </button>
@@ -551,7 +551,7 @@
           <div class="flex items-center justify-between gap-2">
             <div>
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">Calibrated Pink Shade Lab</h3>
-              <p class="text-[11px] text-slate-400">Always boots Pink · COLOR button (12R–14T) steps through palette</p>
+              <p class="text-[11px] text-slate-400">Always boots Pink · COLOR button (11R–14T) cycles 6 firmware colors</p>
             </div>
             <div class="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800">
               <span id="liveColorSwatch" class="w-4 h-4 rounded-full border border-white/30" style="background: rgb(255,15,115); box-shadow: 0 0 10px rgb(255,15,115);"></span>
@@ -613,11 +613,11 @@
           <div class="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5">
             <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400">LED Chip Color Order (Verify on Breadboard First!)</span>
             <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="NeoPixel Color Order">
-              <button id="btnOrderGrb" data-order="NEO_GRB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-pink-600 text-white">
-                NEO_GRB (Verified Batch Default)
+              <button id="btnOrderRgb" data-order="NEO_RGB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-pink-600 text-white">
+                NEO_RGB (This Kit · Verified)
               </button>
-              <button id="btnOrderRgb" data-order="NEO_RGB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-slate-900 text-slate-300 hover:text-white border border-slate-800">
-                NEO_RGB (Alt WS2812D-F5 / PL9823)
+              <button id="btnOrderGrb" data-order="NEO_GRB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-slate-900 text-slate-300 hover:text-white border border-slate-800">
+                NEO_GRB (Std Worldsemi WS2812D-F5)
               </button>
             </div>
           </div>
@@ -642,7 +642,7 @@
               Phase 1 · Setup
             </span>
             <span id="tutStepCounter" class="text-[11px] font-mono font-semibold text-slate-300 whitespace-nowrap">
-              Step 1 / 20
+              Step 1 / 21
             </span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">

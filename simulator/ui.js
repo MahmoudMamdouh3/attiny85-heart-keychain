@@ -6,7 +6,7 @@
   // =========================================================================
   function renderPresetButtons() {
     const state = Sim.state;
-    const makeBtn = (p, globalIdx) => {
+    const makeBtn = (p, isBootPinkPreset) => {
       const active = state.r === p.r && state.g === p.g && state.b === p.b;
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -23,10 +23,17 @@
         </span>
       `;
       btn.addEventListener('click', () => {
-        state.colorIdx = globalIdx;
         state.autoColorCycle = false;
         document.getElementById('toggleAutoColorCycle').checked = false;
-        setColor(p.r, p.g, p.b, p.name);
+        if (isBootPinkPreset) {
+          state.bootR = p.r; state.bootG = p.g; state.bootB = p.b; state.bootName = p.name;
+          state.colorIdx = 0;
+        } else {
+          const pal = Sim.activeColorPalette();
+          const idx = pal.findIndex(c => c.r === p.r && c.g === p.g && c.b === p.b);
+          if (idx >= 0) state.colorIdx = idx;
+        }
+        setColor(p.r, p.g, p.b, p.name, isBootPinkPreset);
       });
       return btn;
     };
@@ -35,13 +42,18 @@
     const altWrap  = document.getElementById('altPresetGrid');
     pinkWrap.innerHTML = '';
     altWrap.innerHTML  = '';
-    Sim.PINK_PRESETS.forEach((p, i) => pinkWrap.appendChild(makeBtn(p, i)));
-    Sim.ALT_PRESETS.forEach((p, i)  => altWrap.appendChild(makeBtn(p, Sim.PINK_PRESETS.length + i)));
+    Sim.PINK_PRESETS.forEach(p => pinkWrap.appendChild(makeBtn(p, true)));
+    Sim.ALT_PRESETS.forEach(p  => altWrap.appendChild(makeBtn(p, false)));
   }
 
-  function setColor(r, g, b, labelName = null) {
+  function setColor(r, g, b, labelName = null, updateBoot = false) {
     const state = Sim.state;
     state.r = r; state.g = g; state.b = b;
+    if (updateBoot) {
+      const matched = Sim.ALL_CYCLE_COLORS.find(p => p.r === r && p.g === g && p.b === b);
+      state.bootR = r; state.bootG = g; state.bootB = b;
+      state.bootName = labelName || (matched ? matched.name : 'Custom Boot Pink');
+    }
     document.getElementById('sliderR').value = r;
     document.getElementById('sliderG').value = g;
     document.getElementById('sliderB').value = b;
@@ -118,8 +130,13 @@
       btn.classList.toggle('border-slate-800', !act);
       btn.classList.toggle('text-slate-200', !act);
     });
+    const custom = Sim.state.customModeCaps[Sim.state.density]?.[pat];
     if (Sim.state.safeModeCap) {
-      Sim.state.brightnessPct = Sim.currentSafeCap();
+      const safeCap = Sim.currentSafeCap();
+      Sim.state.brightnessPct = typeof custom === 'number' ? Math.min(custom, safeCap) : safeCap;
+      document.getElementById('sliderBright').value = Sim.state.brightnessPct;
+    } else if (typeof custom === 'number') {
+      Sim.state.brightnessPct = custom;
       document.getElementById('sliderBright').value = Sim.state.brightnessPct;
     }
     syncBrightnessReadout();
@@ -131,9 +148,11 @@
   }
 
   function cycleColor() {
-    Sim.state.colorIdx = (Sim.state.colorIdx + 1) % Sim.ALL_CYCLE_COLORS.length;
-    const c = Sim.ALL_CYCLE_COLORS[Sim.state.colorIdx];
-    setColor(c.r, c.g, c.b, c.name);
+    const pal = Sim.activeColorPalette();
+    Sim.state.colorIdx = (Sim.state.colorIdx + 1) % pal.length;
+    const c = pal[Sim.state.colorIdx];
+    setColor(c.r, c.g, c.b, c.name, false);
+    return { color: c, idx: Sim.state.colorIdx, total: pal.length };
   }
 
   function formatPatternName(key) {
@@ -291,15 +310,14 @@
       if (state.powerSource === 'usb_lipo') {
         state.safeModeCap = false;
         capCb.checked = false;
-        showToast('USB / LiPo mode — Safe Limiter unlocked to 100%');
+        showToast('5V USB mode — Safe Limiter unlocked to 100% (adjust slider to update sketch)');
       } else {
         state.safeModeCap = true;
         capCb.checked = true;
+        state.customModeCaps[state.density] = {};
         const cap = Sim.currentSafeCap();
-        if (state.brightnessPct > cap) {
-          state.brightnessPct = cap;
-          document.getElementById('sliderBright').value = cap;
-        }
+        state.brightnessPct = cap;
+        document.getElementById('sliderBright').value = cap;
       }
       syncBrightnessReadout();
       Sim.updateCodeSnippet();
@@ -309,11 +327,12 @@
     document.getElementById('toggleSafeModeCap').addEventListener('change', (e) => {
       state.safeModeCap = e.target.checked;
       if (state.safeModeCap) {
+        state.customModeCaps[state.density] = {};
         state.brightnessPct = Sim.currentSafeCap();
         document.getElementById('sliderBright').value = state.brightnessPct;
-        showToast(`CR2032 Safe Limiter ON (capped to ${state.brightnessPct}%)`);
+        showToast(`CR2032 Safe Limiter ON (reset to verified safe caps: ${state.brightnessPct}%)`);
       } else {
-        showToast('Safe Limiter OFF — slider unlocked to 100% for sag testing');
+        showToast('Safe Limiter OFF — slider unlocked to 100% (updates Sketch MODE_CAP)');
       }
       syncBrightnessReadout();
       Sim.updateCodeSnippet();
@@ -335,6 +354,11 @@
         }
       }
       state.brightnessPct = val;
+      if (val === Sim.currentSafeCap()) {
+        delete state.customModeCaps[state.density][state.pattern];
+      } else {
+        state.customModeCaps[state.density][state.pattern] = val;
+      }
       syncBrightnessReadout();
       Sim.updateCodeSnippet();
     });
@@ -348,8 +372,8 @@
       showToast(`MODE → ${formatPatternName(state.pattern)}`);
     });
     document.getElementById('btnSimColorBtn').addEventListener('click', () => {
-      cycleColor();
-      showToast(`COLOR → ${Sim.ALL_CYCLE_COLORS[state.colorIdx].name}`);
+      const res = cycleColor();
+      showToast(`COLOR (${res.idx + 1}/${res.total}) → ${res.color.name}`);
     });
     document.getElementById('toggleAutoColorCycle').addEventListener('change', (e) => {
       state.autoColorCycle = e.target.checked;
@@ -358,10 +382,13 @@
     const onRgbInput = () => {
       state.autoColorCycle = false;
       document.getElementById('toggleAutoColorCycle').checked = false;
+      state.colorIdx = 0;
       setColor(
         Number(document.getElementById('sliderR').value),
         Number(document.getElementById('sliderG').value),
-        Number(document.getElementById('sliderB').value)
+        Number(document.getElementById('sliderB').value),
+        null,
+        true
       );
     };
     document.getElementById('sliderR').addEventListener('input', onRgbInput);

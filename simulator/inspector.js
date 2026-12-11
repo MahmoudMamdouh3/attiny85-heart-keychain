@@ -35,14 +35,22 @@
       const dPrev = Sim.ledSpacingMm(item, prev);
       const dNext = Sim.ledSpacingMm(item, next);
 
+      const isBackView = Sim.state.viewMode === 'back'
+        || (Sim.state.viewMode === 'world' && typeof Sim.isWorldViewingBack === 'function' && Sim.isWorldViewingBack());
+      const fmtPinTt = (c, r) => isBackView
+        ? `${Sim.fmtCoord(c, r)} <span class="text-amber-300/90">[${Sim.fmtBackCoord(c, r)}]</span>`
+        : Sim.fmtCoord(c, r);
+
       titleEl.textContent = item.label;
-      coordEl.textContent = `${Sim.fmtCoord(item.col, item.row)}–${Sim.fmtCoord(item.col + 1, item.row + 1)}`;
+      coordEl.textContent = isBackView
+        ? `${Sim.fmtCoord(item.col, item.row)}–${Sim.fmtCoord(item.col + 1, item.row + 1)} (Back ${Sim.fmtBackCoord(item.col, item.row)}–${Sim.fmtBackCoord(item.col + 1, item.row + 1)})`
+        : `${Sim.fmtCoord(item.col, item.row)}–${Sim.fmtCoord(item.col + 1, item.row + 1)}`;
       bodyEl.innerHTML = `
         <div class="grid grid-cols-2 gap-1 font-mono text-[10px]">
-          <span class="text-amber-300">DIN: ${Sim.fmtCoord(...item.pins.DIN)}</span>
-          <span class="text-red-400">VCC: ${Sim.fmtCoord(...item.pins.VDD)}</span>
-          <span class="text-sky-400">GND: ${Sim.fmtCoord(...item.pins.GND)}</span>
-          <span class="text-amber-200">DOUT: ${Sim.fmtCoord(...item.pins.DOUT)}</span>
+          <span class="text-amber-300">DIN: ${fmtPinTt(...item.pins.DIN)}</span>
+          <span class="text-red-400">VCC: ${fmtPinTt(...item.pins.VDD)}</span>
+          <span class="text-sky-400">GND: ${fmtPinTt(...item.pins.GND)}</span>
+          <span class="text-amber-200">DOUT: ${fmtPinTt(...item.pins.DOUT)}</span>
         </div>
         <div class="pt-1 border-t border-slate-800 text-[10px] font-mono flex justify-between">
           <span>Prev #${prev.idx}: <strong class="text-emerald-300">${dPrev.toFixed(2)} mm</strong></span>
@@ -111,14 +119,16 @@
       badgeEl.textContent = `2×2 Block ${Sim.fmtCoord(item.col, item.row)}–${Sim.fmtCoord(item.col + 1, item.row + 1)}`;
       sumEl.innerHTML = `Center <span class="font-mono text-white">(${item.col + 0.5}, ${item.row + 0.5})</span> · Mirror partner: <strong class="text-pink-300">LED ${mirrorIdx}</strong> · Uniform <strong class="text-sky-300">~3.0 mm standoff</strong> (cardboard shim) for gentle 2×2 leg splay. Spacing: Prev (#${prev.idx}) = <span class="font-mono text-emerald-300">${dPrev.toFixed(2)} mm</span>, Next (#${next.idx}) = <span class="font-mono text-emerald-300">${dNext.toFixed(2)} mm</span>.`;
 
-      const fmtPin = (c, r) => Sim.state.viewMode === 'back'
+      const isBackView = Sim.state.viewMode === 'back'
+        || (Sim.state.viewMode === 'world' && typeof Sim.isWorldViewingBack === 'function' && Sim.isWorldViewingBack());
+      const fmtPin = (c, r) => isBackView
         ? `${Sim.fmtCoord(c, r)} (Back ${Sim.fmtBackCoord(c, r)})`
         : Sim.fmtCoord(c, r);
       const pinInfo = [
-        { k: 'DIN',  cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40', desc: item.idx === 0 ? 'Receives data from back 330Ω Resistor OUT (10I)' : `Data IN from LED ${item.idx - 1} DOUT (${Sim.fmtCoord(...prev.pins.DOUT)})` },
+        { k: 'DIN',  cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40', desc: item.idx === 0 ? 'Receives data from back 330Ω Resistor OUT (10I / Back 10L)' : `Data IN from LED ${item.idx - 1} DOUT (${fmtPin(...prev.pins.DOUT)})` },
         { k: 'VDD',  cls: 'bg-red-500/20 text-red-300 border-red-500/40',       desc: 'Inner VCC (+5.3V) 30 AWG Red Insulated Bus' },
-        { k: 'GND',  cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40',       desc: 'Outer GND (0V) 30 AWG Black Insulated Bus' },
-        { k: 'DOUT', cls: 'bg-amber-500/20 text-amber-200 border-amber-500/40', desc: item.idx === n - 1 ? 'End of daisy-chain (NC — leave unsoldered)' : `Data OUT to LED ${item.idx + 1} DIN (${Sim.fmtCoord(...next.pins.DIN)})` },
+        { k: 'GND',  cls: 'bg-sky-500/20 text-sky-300 border-sky-500/40',       desc: 'Outer GND (0V) 30 AWG Black (4-color kit: Blue) Bus' },
+        { k: 'DOUT', cls: 'bg-amber-500/20 text-amber-200 border-amber-500/40', desc: item.idx === n - 1 ? 'End of daisy-chain (NC — leave unsoldered)' : `Data OUT to LED ${item.idx + 1} DIN (${fmtPin(...next.pins.DIN)})` },
       ];
 
       gridEl.innerHTML = pinInfo.map(pi => `
@@ -141,8 +151,10 @@
         purple: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
         slate:  'bg-slate-700/40 text-slate-300 border-slate-600/50',
       };
+      const isBackView = Sim.state.viewMode === 'back'
+        || (Sim.state.viewMode === 'world' && typeof Sim.isWorldViewingBack === 'function' && Sim.isWorldViewingBack());
       gridEl.innerHTML = item.pins.map(p => {
-        const coordTxt = Sim.state.viewMode === 'back'
+        const coordTxt = isBackView
           ? `${Sim.fmtCoord(...p.coord)} (Back ${Sim.fmtBackCoord(...p.coord)})`
           : Sim.fmtCoord(...p.coord);
         return `

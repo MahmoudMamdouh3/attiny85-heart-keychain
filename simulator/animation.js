@@ -4,6 +4,8 @@
   // =========================================================================
   // 9. 60 FPS SYMMETRIC ANIMATION ENGINE & VOLTAGE-SAG TELEMETRY
   // =========================================================================
+  const SIN16 = [0, 50, 98, 142, 180, 212, 236, 250, 255, 250, 236, 212, 180, 142, 98, 50];
+
   function hslToRgb(h, s, l) {
     h = ((h % 360) + 360) % 360;
     const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -19,13 +21,87 @@
     return { r: Math.round((r + m) * 255), g: Math.round((g + m) * 255), b: Math.round((b + m) * 255) };
   }
 
-  let smoothedTotalMa = 24;
-  let smoothedActiveMa = 8.5;
-  let smoothedVRail = 4.56;
+  // Exact worst-case single-frame sum of normalized LED levels (0..n) matching firmware!
+  function getPatternPeakSum(pattern, n) {
+    if (pattern === 'solid' || pattern === 'heartbeat' || pattern === 'symfill') return n;
+    if (pattern === 'chase') return (255 + 170 + 85 + (n - 3) * 10) / 255;
+    if (pattern === 'twincomets') return (2 * (255 + 170 + 85) + (n - 6) * 14) / 255;
+    if (pattern === 'sparkle') {
+      // Exact max over all 64 phases of the firmware 64-step twinkle ((phase + i*19) & 0x3F)
+      let maxSum = 0;
+      for (let ph = 0; ph < 64; ph++) {
+        let s = 0;
+        for (let i = 0; i < n; i++) {
+          const idx = (ph + i * 19) & 63;
+          if (idx < 16) {
+            const w = SIN16[idx];
+            const sq = (w * w) >> 8;
+            s += (10 + ((((sq * sq) >> 8) * 245) >> 8)) / 255;
+          } else {
+            s += 10 / 255;
+          }
+        }
+        if (s > maxSum) maxSum = s;
+      }
+      return maxSum;
+    }
+    return n;
+  }
+
+  // Exact cycle-average sum of normalized LED levels (0..n) matching firmware!
+  function getPatternAvgSum(pattern, n) {
+    if (pattern === 'solid') return n;
+    if (pattern === 'heartbeat') {
+      let total = 0;
+      for (let p = 0; p < 1350; p++) {
+        let lvl = 32;
+        if (p < 180) lvl = 32 + ((SIN16[Math.floor((p * 16) / 180)] * 223) >> 8);
+        else if (p >= 260 && p < 460) lvl = 32 + ((SIN16[Math.floor(((p - 260) * 16) / 200)] * 170) >> 8);
+        total += lvl / 255;
+      }
+      return n * (total / 1350);
+    }
+    if (pattern === 'symfill') {
+      const half = n / 2;
+      const steps = half + 6;
+      let total = 0;
+      for (let st = 0; st < steps; st++) {
+        for (let i = 0; i < n; i++) {
+          const sym = Math.min(i, n - i);
+          total += (sym <= st && st <= half + 3) ? 1.0 : (20 / 255);
+        }
+      }
+      return total / steps;
+    }
+    if (pattern === 'chase') return (255 + 170 + 85 + (n - 3) * 10) / 255;
+    if (pattern === 'twincomets') return (2 * (255 + 170 + 85) + (n - 6) * 14) / 255;
+    if (pattern === 'sparkle') {
+      let total = 0;
+      for (let ph = 0; ph < 64; ph++) {
+        for (let i = 0; i < n; i++) {
+          const idx = (ph + i * 19) & 63;
+          if (idx < 16) {
+            const w = SIN16[idx];
+            const sq = (w * w) >> 8;
+            total += (10 + ((((sq * sq) >> 8) * 245) >> 8)) / 255;
+          } else {
+            total += 10 / 255;
+          }
+        }
+      }
+      return total / 64;
+    }
+    return n * 0.5;
+  }
+
+  let smoothedTotalMa = 23.8;
+  let smoothedActiveMa = 7.3;
+  let smoothedVRail = 4.57;
   let lastMeterUpdate = 0;
 
   function animate(ts) {
     const state = Sim.state;
+    const ms = Math.floor(ts);
     const t = ts * 0.001;
     const n = state.density;
     const half = n / 2;
@@ -49,43 +125,39 @@
       if (!state.powerOn) {
         level = 0;
       } else if (state.pattern === 'heartbeat') {
-        const cyc = (t % 1.35) / 1.35;
-        const beat1 = Math.exp(-Math.pow((cyc - 0.14) / 0.055, 2));
-        const beat2 = 0.78 * Math.exp(-Math.pow((cyc - 0.30) / 0.065, 2));
-        level = Math.min(1, 0.16 + 0.84 * Math.max(beat1, beat2));
-      } else if (state.pattern === 'symfill') {
-        const cyc = (t * 0.42) % 1;
-        if (cyc < 0.62) {
-          const progress = (cyc / 0.62) * (half + 1.2);
-          level = Math.max(0, Math.min(1, (progress - symDist) * 1.15));
-        } else if (cyc < 0.78) {
-          level = 0.85 + 0.15 * Math.sin((cyc - 0.62) * Math.PI * 12);
+        const p = ms % 1350;
+        if (p < 180) {
+          level = (32 + Math.sin((p / 180) * Math.PI) * 223) / 255;
+        } else if (p >= 260 && p < 460) {
+          level = (32 + Math.sin(((p - 260) / 200) * Math.PI) * 170) / 255;
         } else {
-          const drain = (cyc - 0.78) / 0.22;
-          level = Math.max(0, (1 - drain) * 0.9);
+          level = 32 / 255;
         }
+      } else if (state.pattern === 'symfill') {
+        const step = Math.floor(ms / 130) % (half + 6);
+        level = (symDist <= step && step <= half + 3) ? 1.0 : (20 / 255);
       } else if (state.pattern === 'twincomets') {
-        const h1 = (t * 8.5) % n;
+        const h1 = (ms / 95) % n;
         const h2 = (h1 + half) % n;
         const d1 = (h1 - i + n) % n;
         const d2 = (h2 - i + n) % n;
-        const tail = 3.2;
-        const l1 = d1 < tail ? Math.pow(1 - d1 / tail, 1.8) : 0;
-        const l2 = d2 < tail ? Math.pow(1 - d2 / tail, 1.8) : 0;
-        level = Math.max(0.03, Math.max(l1, l2));
+        const l1 = d1 < 3.0 ? (1 - d1 / 3.0) : (14 / 255);
+        const l2 = d2 < 3.0 ? (1 - d2 / 3.0) : (14 / 255);
+        level = Math.max(l1, l2);
       } else if (state.pattern === 'sparkle') {
-        const seed = state.sparkleSeeds[i];
-        const glint = Math.pow(Math.max(0, Math.sin(t * seed.speed + seed.phase)), 8);
-        const shimmer = Math.pow(Math.max(0, Math.sin(t * (seed.speed * 1.43) + seed.phase * 1.7)), 10);
-        level = 0.06 + 0.94 * Math.max(glint, shimmer);
-        const boost = Math.max(glint, shimmer);
-        r = Math.min(255, Math.round(r + boost * 35));
-        g = Math.min(255, Math.round(g + boost * 70));
-        b = Math.min(255, Math.round(b + boost * 65));
+        // Exact 64-step low-duty twinkle matching firmware ((ms/45 + i*19) & 0x3F)
+        const phase = ((ms / 45) + i * 19) % 64;
+        if (phase < 16) {
+          const w = Math.sin((phase / 16) * Math.PI);
+          const glint = Math.pow(Math.max(0, w), 4);
+          level = (10 + glint * 245) / 255;
+        } else {
+          level = 10 / 255;
+        }
       } else if (state.pattern === 'chase') {
-        const head = (t * 9.0) % n;
+        const head = (ms / 90) % n;
         const dist = (head - i + n) % n;
-        level = dist < 3.4 ? Math.pow(1 - dist / 3.4, 1.65) : 0.02;
+        level = dist < 3.0 ? (1 - dist / 3.0) : (10 / 255);
       } else if (state.pattern === 'solid') {
         level = 1.0;
       }
@@ -98,7 +170,7 @@
       }
     }
 
-    const idleMa = state.powerOn ? (n * 1.0 + 3.5) : 0;
+    const idleMa = state.powerOn ? (n * Sim.LED_IDLE_MA + Sim.MCU_IDLE_MA) : 0;
     const instantTotalMa = idleMa + activeRgbMa;
     const instantVRail = state.powerOn
       ? Math.max(0, prof.voc - (instantTotalMa / 1000) * prof.rInt - prof.vDiode)
@@ -142,7 +214,7 @@
       const node = ledDomNodes[i];
       const col = state.ledLiveColors[i];
 
-      if (!state.powerOn || unlitForPlacement || brownout || col.a <= 0.004) {
+      if (!state.powerOn || unlitForPlacement || brownout || col.a <= 0.002) {
         node.glowCore.setAttribute('opacity', '0');
         node.halo.setAttribute('opacity', '0');
         node.hotSpot.setAttribute('opacity', '0');
@@ -151,7 +223,8 @@
         continue;
       }
 
-      const vis = Math.min(1, Math.pow(col.a, 0.50));
+      // Perceptual gamma lift so CR2032-safe 4-30% modes remain clearly readable on-screen
+      const vis = Math.min(1, Math.pow(col.a, 0.42));
       const rOut = col.r;
       const gOut = Math.round(col.g * gFactor);
       const bOut = Math.round(col.b * bFactor);
@@ -172,8 +245,9 @@
     const prof = Sim.POWER_PROFILES[state.powerSource];
     const n = state.density;
     const brightFactor = state.brightnessPct / 100;
+    const peakSum = getPatternPeakSum(state.pattern, n);
     const peakMa = state.powerOn
-      ? (n * 1.0 + 3.5 + n * ((state.r + state.g + state.b) / 255) * 20 * brightFactor)
+      ? (n * Sim.LED_IDLE_MA + Sim.MCU_IDLE_MA + peakSum * ((state.r + state.g + state.b) / 255) * 20 * brightFactor)
       : 0;
 
     document.getElementById('currentReadout').textContent = `${totalMa.toFixed(1)} mA`;
@@ -232,31 +306,33 @@
     const state = Sim.state;
     const prof = Sim.POWER_PROFILES[state.powerSource];
     const n = state.density;
-    const idleMa = n * 1.0 + 3.5;
-    const dutyMap = {
-      solid: 1.0,
-      heartbeat: 0.38,
-      symfill: 0.56,
-      twincomets: 0.28,
-      chase: 0.16,
-      sparkle: 0.22,
-    };
-    const duty = dutyMap[state.pattern] || 0.5;
-    const maxRgbAt100 = Math.max(1, n * ((state.r + state.g + state.b) / 255) * 20 * duty);
+    const idleMa = n * Sim.LED_IDLE_MA + Sim.MCU_IDLE_MA;
+    const rgbUnitMa = Math.max(0.1, ((state.r + state.g + state.b) / 255) * 20);
+    const avgRgbAt100 = getPatternAvgSum(state.pattern, n) * rgbUnitMa;
+    const peakRgbAt100 = getPatternPeakSum(state.pattern, n) * rgbUnitMa;
 
-    const maxMaForVolt = ((prof.voc - prof.vDiode - 3.85) / Math.max(0.1, prof.rInt)) * 1000;
-    const targetTotalMa = Math.min(prof.safeMa * 0.90, maxMaForVolt);
-    const budgetMa = Math.max(2, targetTotalMa - idleMa);
-    let safePct = Math.max(5, Math.min(100, Math.floor((budgetMa / maxRgbAt100) * 100)));
+    // Require BOTH: avg current <= safeMa AND avg V_rail >= 3.85 V AND peak V_rail >= 3.70 V
+    const maxMaAvgV  = ((prof.voc - prof.vDiode - 3.85) / Math.max(0.1, prof.rInt)) * 1000;
+    const maxMaPeakV = ((prof.voc - prof.vDiode - 3.70) / Math.max(0.1, prof.rInt)) * 1000;
+    const avgBudget  = Math.max(0, Math.min(prof.safeMa, maxMaAvgV) - idleMa);
+    const peakBudget = Math.max(0, maxMaPeakV - idleMa);
+
+    const pctFromAvg  = Math.floor((avgBudget / Math.max(0.1, avgRgbAt100)) * 100);
+    const pctFromPeak = Math.floor((peakBudget / Math.max(0.1, peakRgbAt100)) * 100);
+    let safePct = Math.max(1, Math.min(100, pctFromAvg, pctFromPeak));
     if (state.safeModeCap) {
       safePct = Math.min(safePct, Sim.currentSafeCap());
     }
 
     state.brightnessPct = safePct;
+    state.customModeCaps[n][state.pattern] = safePct;
     document.getElementById('sliderBright').value = safePct;
     Sim.syncBrightnessReadout();
     Sim.updateCodeSnippet();
-    Sim.showToast(`Auto-Safe Brightness set to ${safePct}% (V_rail ≥ 3.85V)`);
+
+    const estAvgMa = idleMa + avgRgbAt100 * (safePct / 100);
+    const estVRail = Math.max(0, prof.voc - prof.vDiode - (estAvgMa / 1000) * prof.rInt);
+    Sim.showToast(`Auto-Safe set to ${safePct}% (est. ${estAvgMa.toFixed(1)} mA · V_rail ≈ ${estVRail.toFixed(2)} V)`);
   }
 
   function startAnimationLoop() {
@@ -265,6 +341,8 @@
 
   Object.assign(Sim, {
     hslToRgb,
+    getPatternPeakSum,
+    getPatternAvgSum,
     applyLedVisuals,
     updateCurrentGauge,
     applyAutoSafeBrightness,
