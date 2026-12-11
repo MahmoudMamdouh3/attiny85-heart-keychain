@@ -3,68 +3,63 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Heart Keychain Perfboard Simulator — Clean-Front &amp; Back-Socketed</title>
-  <!-- Self-contained stylesheets (100% offline / file:// compatible, zero CDN dependency) -->
-  <link rel="stylesheet" href="simulator/tailwind.css" />
-  <link rel="stylesheet" href="simulator/styles.css" />
+  <title>Hardware Lab — Modular Perfboard CAD &amp; Build Studio</title>
+  <!-- 100% offline / file:// compatible stylesheets (zero CDN dependency) -->
+  <link rel="stylesheet" href="engine/tailwind.css" />
+  <link rel="stylesheet" href="engine/styles.css" />
 </head>
 <body class="text-slate-100 font-sans antialiased min-h-screen flex flex-col">
 
   <!-- ===================================================================== -->
-  <!-- TOP HARDWARE WORKBENCH NAVIGATION BAR                                 -->
+  <!-- TOP HARDWARE LAB WORKBENCH BAR (PROJECT SWITCHER + VIEW CONTROLS)     -->
   <!-- ===================================================================== -->
   <header class="border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-md sticky top-0 z-30">
     <div class="max-w-[1400px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-slate-900 border border-pink-500/45 flex items-center justify-center shadow-[0_0_20px_rgba(255,15,115,0.35)] shrink-0">
-          <svg class="w-5 h-5 text-pink-500" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 border border-cyan-500/45 flex items-center justify-center shadow-[0_0_20px_rgba(34,211,238,0.25)] shrink-0">
+          <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="16" rx="2" />
+            <circle cx="9" cy="9" r="1.2" fill="currentColor" />
+            <circle cx="15" cy="9" r="1.2" fill="currentColor" />
+            <circle cx="9" cy="15" r="1.2" fill="currentColor" />
+            <circle cx="15" cy="15" r="1.2" fill="currentColor" />
+            <path d="M9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3" />
           </svg>
         </div>
-        <div>
-          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex flex-wrap items-center gap-2">
-            Heart Keychain Perfboard Simulator
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-              Clean-Front · Back Socket · 3 Controls
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 font-bold">Hardware Lab</span>
+            <select id="projectSwitcher" aria-label="Switch Hardware Project"
+              class="rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-500/60 px-2.5 py-1 text-xs font-bold text-white focus:outline-none focus:border-cyan-400 cursor-pointer transition"></select>
+            <span id="projectBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-mono font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              Modular Workbench
             </span>
-          </h1>
-          <p class="text-xs text-slate-400">
-            Front: Only Heart LEDs + MODE / PWR / COLOR · Back: Accessible DIP-8 Socket + Passives + 2× CR2032
+          </div>
+          <h1 id="projectTitle" class="sr-only">Hardware Lab</h1>
+          <p id="projectSubtitle" class="text-xs text-slate-400 truncate mt-0.5">
+            Select a hardware project above to inspect 2D/3D perfboard wiring, DRC, and interactive soldering steps.
           </p>
         </div>
       </div>
 
-      <!-- Layout Mode Switcher + Layer View Switcher + Tutorial Toggle -->
       <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800" role="group" aria-label="Safe LED Layout Mode">
-          <button id="btnDensity12" data-density="12" class="density-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-pink-600 text-white shadow-sm">
-            12 LEDs (Max Safe · 2× CR2032)
-          </button>
-          <button id="btnDensity10" data-density="10" class="density-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
-            10 LEDs (Beginner Eco)
-          </button>
-        </div>
+        <!-- Dynamic Project Variant Switcher (e.g. 12/10 LEDs, 2xAA/3xAA) -->
+        <div id="variantSwitcherWrap" class="hidden flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800" role="group" aria-label="Project Variant"></div>
 
+        <!-- Universal Viewport Switcher -->
         <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900 border border-slate-800" role="tablist" aria-label="Perfboard Layer View">
-          <button id="btnViewFront" data-view="front" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm">
-            Front (Clean Face)
-          </button>
-          <button id="btnViewBack" data-view="back" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
-            Back (Mirrored Hardware)
-          </button>
-          <button id="btnViewXray" data-view="xray" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">
-            X-Ray (Both Layers)
-          </button>
-          <button id="btnViewWorld" data-view="world" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-cyan-300 hover:text-white hover:bg-slate-800">
-            World Mode (3D)
-          </button>
+          <button id="btnViewFront" data-view="front" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all bg-emerald-600 text-white shadow-sm">Front</button>
+          <button id="btnViewBack" data-view="back" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">Back (Mirrored)</button>
+          <button id="btnViewXray" data-view="xray" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">X-Ray</button>
+          <button id="btnViewWorld" data-view="world" class="view-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-cyan-300 hover:text-white hover:bg-slate-800">World Mode (3D)</button>
         </div>
 
+        <!-- Universal Interactive Build Studio Toggle -->
         <button id="btnTutorialToggle" type="button"
           class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border transition-all bg-slate-900 border-slate-700 text-slate-300 hover:border-pink-500/60 hover:text-pink-300 text-xs font-semibold">
           <svg class="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-            <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/>
-            <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/>
+            <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
+            <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd" />
           </svg>
           <span id="btnTutorialLabel">Build Guide</span>
         </button>
@@ -74,17 +69,17 @@
 
   <!-- Toast Notification -->
   <div id="toastBox" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
-    <div class="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-pink-500/50 text-xs font-medium text-slate-100 shadow-2xl flex items-center gap-2 backdrop-blur-md">
-      <span class="w-2 h-2 rounded-full bg-pink-400"></span>
-      <span id="toastText">Copied!</span>
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900/95 border border-cyan-500/50 text-xs font-medium text-slate-100 shadow-2xl flex items-center gap-2 backdrop-blur-md">
+      <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+      <span id="toastText">Ready</span>
     </div>
   </div>
 
   <!-- Floating Live Hover Tooltip -->
-  <div id="hoverTooltip" class="fixed z-40 pointer-events-none hidden max-w-[280px] rounded-xl bg-slate-950/95 border border-slate-700/90 px-3 py-2.5 shadow-2xl backdrop-blur-md text-xs">
+  <div id="hoverTooltip" class="fixed z-40 pointer-events-none hidden max-w-[290px] rounded-xl bg-slate-950/95 border border-slate-700/90 px-3 py-2.5 shadow-2xl backdrop-blur-md text-xs">
     <div class="flex items-center justify-between gap-2 mb-1">
-      <span id="ttTitle" class="font-bold text-white">LED 0 (Bottom Tip)</span>
-      <span id="ttCoord" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">07P–08Q</span>
+      <span id="ttTitle" class="font-bold text-white">Part</span>
+      <span id="ttCoord" class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">Coord</span>
     </div>
     <div id="ttBody" class="space-y-1 text-[11px] text-slate-300"></div>
   </div>
@@ -94,76 +89,30 @@
   <!-- ===================================================================== -->
   <main class="max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
 
-    <!-- LEFT COLUMN (7/12): Perfboard Stage, Wire Layers & Inspector -->
+    <!-- LEFT COLUMN (7/12): Dynamic Wire Nets, 2D/3D Perfboard Stage & Inspector -->
     <section class="lg:col-span-7 flex flex-col gap-4">
 
-      <!-- 30 AWG Insulated Wire Layers & Clearance Bar -->
+      <!-- Dynamic Wire Net Layers & Clearance Bar -->
       <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 shadow-lg">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">30 AWG Insulated Back-Side Wires &amp; Clearance</span>
-            <span id="viewOrientationBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700">
-              Front · Clean Face (01 → 14)
-            </span>
+            <span id="wireBarTitle" class="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Point-to-Point Wire Nets &amp; Clearance</span>
+            <span id="viewOrientationBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700">Front Face</span>
           </div>
           <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none px-2 py-1 rounded-lg hover:bg-slate-800/80">
-            <input id="toggleLedNumbers" type="checkbox" checked class="accent-pink-500 rounded cursor-pointer" />
-            <span>Show LED Indices</span>
+            <input id="togglePartIndices" type="checkbox" checked class="accent-cyan-400 rounded cursor-pointer" />
+            <span id="toggleIndicesLabel">Show Indices</span>
           </label>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
-          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-red-500/45 cursor-pointer select-none transition">
-            <input id="layerVcc" type="checkbox" checked class="accent-red-500 w-3.5 h-3.5 cursor-pointer shrink-0" />
-            <span class="w-2.5 h-2.5 rounded-full bg-red-500 shadow-[0_0_8px_#ef4444] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">VCC 5.3V<span class="block text-[10px] text-slate-400 font-mono">30AWG Red</span></span>
-          </label>
-          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-sky-400/45 cursor-pointer select-none transition">
-            <input id="layerGnd" type="checkbox" checked class="accent-sky-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
-            <span class="w-2.5 h-2.5 rounded-full bg-slate-950 border border-slate-400 shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">GND 0V<span class="block text-[10px] text-slate-400 font-mono">Blk / 4-col Blu</span></span>
-          </label>
-          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-amber-400/45 cursor-pointer select-none transition">
-            <input id="layerData" type="checkbox" checked class="accent-amber-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
-            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#f59e0b] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">Data Chain<span id="dataRangeLabel" class="block text-[10px] text-slate-400 font-mono">Yellow 0 → 11</span></span>
-          </label>
-          <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-purple-400/45 cursor-pointer select-none transition">
-            <input id="layerCtrl" type="checkbox" checked class="accent-purple-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
-            <span class="w-2.5 h-2.5 rounded-full bg-purple-400 shadow-[0_0_8px_#a855f7] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">6V &amp; Btns<span class="block text-[10px] text-slate-400 font-mono">Wht/Pur/Blu</span></span>
-          </label>
-          <label class="col-span-2 sm:col-span-1 flex items-center gap-2 px-2.5 py-2 rounded-xl bg-slate-950/75 border border-slate-800 hover:border-emerald-400/50 cursor-pointer select-none transition">
-            <input id="layerClearance" type="checkbox" class="accent-emerald-400 w-3.5 h-3.5 cursor-pointer shrink-0" />
-            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399] shrink-0"></span>
-            <span class="text-[11px] font-medium text-slate-200 leading-tight">Clearance<span class="block text-[10px] text-slate-400 font-mono">mm / +3mm</span></span>
-          </label>
-        </div>
-
-        <!-- Zero-Collision Mechanical Clearance & ~3mm Standoff Banner -->
-        <div id="clearanceBanner" class="hidden mt-3 p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-xs text-slate-200">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-            <span class="font-bold text-emerald-300 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-              Zero-Collision Mechanical Clearance &amp; Uniform ~3 mm Leg-Splay Standoff
-            </span>
-            <div class="flex items-center gap-2 font-mono text-[10px]">
-              <span id="clearanceSpanBadge" class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">7.18–10.78 mm (Zero Flange Contact)</span>
-              <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40">+3.0 mm Uniform Standoff</span>
-            </div>
-          </div>
-          <p class="text-[11px] text-slate-300 leading-relaxed">
-            <strong class="text-emerald-300">Zero rim-kissing &amp; zero flange sanding:</strong> every LED sits <span id="clearanceMinNote" class="font-mono text-white">≥7.18 mm</span> center-to-center (leaving <span id="clearanceGapNote" class="font-mono text-emerald-300">≥+1.38 mm</span> air gap). Because a WS2812D-F5's 4 inline leads (1.27 mm pitch) splay outward into a 2×2 square, slip a uniform <strong class="text-sky-300">~3 mm cardboard strip spacer</strong> under every LED before soldering—never force splayed legs flush at 0 mm!
-          </p>
-        </div>
+        <div id="netLayersGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+        <div id="clearanceBanner" class="hidden mt-3 p-3 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-xs text-slate-200"></div>
       </div>
 
-      <!-- Interactive 14x20 Portrait Perfboard SVG Stage -->
+      <!-- Interactive 2D Perfboard SVG + 3D WebGL CAD Stage -->
       <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3 sm:p-5 shadow-2xl relative flex flex-col items-center justify-center overflow-hidden">
         <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2 px-1">
-          <span>
-            Click <strong class="text-purple-300">MODE (01R–04T)</strong> · <strong class="text-emerald-300">PWR (06S–08S)</strong> · <strong class="text-pink-300">COLOR (11R–14T)</strong>
-          </span>
+          <span id="stageHintText">Hover any pad, component, or wire to inspect · Click to pin</span>
           <div class="flex items-center gap-1.5">
             <div id="stage2dZoomBar" class="inline-flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-800 p-0.5">
               <button id="btn2dZoomOut" type="button" title="Zoom Out 2D Board" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold text-slate-300 hover:text-white hover:bg-slate-800 transition">−</button>
@@ -171,14 +120,12 @@
               <button id="btn2dZoomIn" type="button" title="Zoom In 2D Board" class="px-1.5 py-0.5 rounded text-[11px] font-mono font-bold text-slate-300 hover:text-white hover:bg-slate-800 transition">+</button>
               <button id="btn2dZoomReset" type="button" title="Reset 2D Zoom" class="px-1.5 py-0.5 rounded text-[10px] font-mono text-slate-400 hover:text-white hover:bg-slate-800 transition">Fit</button>
             </div>
-            <span id="coordReadout" class="font-mono text-emerald-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">
-              Hover pad to inspect
-            </span>
+            <span id="coordReadout" class="font-mono text-emerald-400 bg-slate-900 px-2 py-0.5 rounded border border-slate-800">Hover pad to inspect</span>
           </div>
         </div>
 
-        <div id="stage2dWrap" class="w-full max-w-[520px] mx-auto select-none overflow-auto">
-          <svg id="perfboardSvg" viewBox="0 0 520 795" class="w-full h-auto block drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)]" aria-label="14x20 Portrait Perfboard Interactive Renderer">
+        <div id="stage2dWrap" class="w-full max-w-[600px] mx-auto select-none overflow-auto">
+          <svg id="perfboardSvg" viewBox="0 0 520 795" class="w-full h-auto block drop-shadow-[0_24px_48px_rgba(0,0,0,0.85)]" aria-label="Interactive Perfboard Renderer">
             <defs>
               <linearGradient id="pcbBaseGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#0b6138" />
@@ -258,15 +205,7 @@
         <!-- Interactive 3D World Mode Stage -->
         <div id="world3dStage" class="hidden w-full flex-col gap-2.5 select-none">
           <div class="flex flex-wrap items-center justify-between gap-2 p-2 rounded-xl bg-slate-900/90 border border-slate-800">
-            <div class="flex flex-wrap items-center gap-1" role="group" aria-label="3D Camera Presets">
-              <button type="button" data-cam="iso" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/20 text-cyan-200 border border-cyan-400/50 transition">Iso</button>
-              <button type="button" data-cam="front" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Front</button>
-              <button type="button" data-cam="back" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Back</button>
-              <button type="button" data-cam="side" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Side (+3mm)</button>
-              <button type="button" data-cam="ledleg" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">LED Macro</button>
-              <button type="button" data-cam="socket" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">DIP-8 Macro</button>
-              <button type="button" data-cam="wires" class="world-cam-btn px-2 py-1 rounded-lg text-[11px] font-mono font-semibold bg-slate-950/80 text-slate-300 hover:text-white border border-slate-800 transition">Wire Macro</button>
-            </div>
+            <div id="worldCamPresets" class="flex flex-wrap items-center gap-1" role="group" aria-label="3D Camera Presets"></div>
             <div class="flex items-center gap-1">
               <button id="btnWorldZoomIn" type="button" title="Zoom In" class="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-slate-950/80 hover:bg-slate-800 text-slate-200 border border-slate-700 transition">+</button>
               <button id="btnWorldZoomOut" type="button" title="Zoom Out" class="px-2 py-1 rounded-lg text-xs font-mono font-bold bg-slate-950/80 hover:bg-slate-800 text-slate-200 border border-slate-700 transition">−</button>
@@ -280,18 +219,18 @@
             <div class="world3d-badge-tl absolute pointer-events-none flex flex-wrap items-center gap-1.5">
               <span id="world3dEngineBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/85 text-cyan-300 border border-cyan-500/35">3D World · Real mm</span>
               <span id="world3dZoomReadout" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/85 text-slate-300 border border-slate-800">Zoom: 1.0×</span>
-              <span id="world3dWireReadout" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/85 text-slate-200 border border-slate-800">30AWG: Red=VCC · Black=GND · Yellow=DATA · White=6V · Purple=MODE · Blue=COLOR · Green=Series</span>
+              <span id="world3dWireReadout" class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-950/85 text-slate-200 border border-slate-800"></span>
             </div>
             <div class="world3d-hint-bl absolute pointer-events-none text-[10px] font-mono text-slate-400 bg-slate-950/80 px-2 py-1 rounded-md border border-slate-800/80">
-              Drag: Orbit · Scroll: Macro Zoom · Shift+Drag / Right-Drag: Pan · Click part: Inspect / Toggle
+              Drag: Orbit · Scroll: Macro Zoom · Shift+Drag / Right-Drag: Pan · Click part or wire: Inspect
             </div>
           </div>
 
           <div class="space-y-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-[11px]">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div class="flex items-center gap-2">
-                <span class="font-mono text-amber-300 font-semibold whitespace-nowrap">Room Light: <span id="valWorldAmbient" class="text-white">30% · Dim</span></span>
-                <input id="sliderWorldAmbient" type="range" min="0" max="100" value="30" class="lab-slider flex-1" style="background: linear-gradient(90deg, #020617, #f59e0b, #fef3c7);" />
+                <span class="font-mono text-amber-300 font-semibold whitespace-nowrap">Room Light: <span id="valWorldAmbient" class="text-white">55% · Indoor</span></span>
+                <input id="sliderWorldAmbient" type="range" min="0" max="100" value="55" class="lab-slider flex-1" style="background: linear-gradient(90deg, #020617, #f59e0b, #fef3c7);" />
               </div>
               <div class="flex items-center gap-2">
                 <span class="font-mono text-cyan-300 font-semibold whitespace-nowrap">Explode: <span id="valWorldExplode" class="text-white">0%</span></span>
@@ -299,384 +238,73 @@
               </div>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
-              <label class="inline-flex items-center gap-1.5 text-pink-200 font-medium cursor-pointer select-none">
+              <label id="worldGodRaysWrap" class="inline-flex items-center gap-1.5 text-pink-200 font-medium cursor-pointer select-none">
                 <input id="toggleWorldGodRays" type="checkbox" checked class="accent-pink-500 rounded cursor-pointer" />
                 <span>God Rays &amp; Bloom</span>
               </label>
-              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
-                <input id="toggleWorldHolders" type="checkbox" checked class="accent-amber-400 rounded cursor-pointer" />
-                <span>CR2032s</span>
-              </label>
-              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
-                <input id="toggleWorldArmor" type="checkbox" checked class="accent-sky-400 rounded cursor-pointer" />
-                <span>Acrylic Armor</span>
-              </label>
-              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
-                <input id="toggleWorldGhostPcb" type="checkbox" class="accent-emerald-400 rounded cursor-pointer" />
-                <span>Ghost PCB</span>
-              </label>
-              <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
-                <input id="toggleWorldSpin" type="checkbox" class="accent-pink-500 rounded cursor-pointer" />
-                <span>Auto-Spin</span>
-              </label>
+              <div id="worldDynamicToggles" class="flex flex-wrap items-center gap-3"></div>
+              <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
+                  <input id="toggleWorldGhostPcb" type="checkbox" class="accent-emerald-400 rounded cursor-pointer" />
+                  <span>Ghost PCB</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 text-slate-200 cursor-pointer select-none">
+                  <input id="toggleWorldSpin" type="checkbox" class="accent-pink-500 rounded cursor-pointer" />
+                  <span>Auto-Spin</span>
+                </label>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- Component & Pinout Inspector Card -->
+      <!-- Universal Component, Pad & Wire Inspector Card -->
       <div class="rounded-2xl bg-slate-900/95 border border-slate-800 p-4 shadow-lg">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-pink-500 shadow-[0_0_8px_#ec4899]"></span>
+            <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
             <h2 id="inspTitle" class="text-sm font-bold text-white">Component &amp; Pinout Inspector</h2>
-            <span id="inspCoordBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 border border-slate-700">
-              Hover or click any LED / part
-            </span>
+            <span id="inspCoordBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-amber-300 border border-slate-700">Hover or click any part / wire</span>
           </div>
-          <button id="btnClearPin" class="hidden text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
-            Unlock Selection
-          </button>
+          <button id="btnClearPin" class="hidden text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">Unlock Selection</button>
         </div>
-        <p id="inspSummary" class="text-xs text-slate-300 leading-relaxed mb-3">
-          The <strong class="text-white">Front</strong> stays 100% clean with only the heart LEDs and 3 symmetric controls (<strong class="text-purple-300">MODE</strong>, <strong class="text-emerald-300">PWR</strong>, <strong class="text-pink-300">COLOR</strong>). Switch to <strong class="text-white">Back (Mirrored Hardware)</strong> to inspect the accessible <strong class="text-white">8-pin DIP socket</strong> sitting right between the two CR2032 holders!
-        </p>
-        <div id="inspPinGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-          <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
-            <div class="text-[11px] font-mono text-emerald-400 font-semibold mb-0.5">Easy Reprogramming Anytime</div>
-            <p class="text-[11px] text-slate-400 leading-snug">Yes! The 8-pin DIP socket (<span class="font-mono text-slate-200">06I–09L</span>) sits in the open ~13.0 mm bay between Top &amp; Bottom CR2032 holders—pop the ATtiny85 out to reflash anytime without desoldering or unmounting the battery holders.</p>
-          </div>
-          <div class="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800">
-            <div class="text-[11px] font-mono text-pink-400 font-semibold mb-0.5">DRC Verified · 0 Pad Hazards</div>
-            <p class="text-[11px] text-slate-400 leading-snug">Zero shared holes, zero socket-plastic soldering (5 flush Front breakout bridges), and zero back-body overlap across all 12/10 LEDs, 3 front controls, DIP-8 socket (<span class="font-mono text-slate-200">06I–09L</span>), upright <span class="font-mono text-slate-200">0.1µF</span> (<span class="font-mono text-slate-200">05J–05L</span>), <span class="font-mono text-slate-200">330Ω</span> (<span class="font-mono text-slate-200">10I–10L</span>), <span class="font-mono text-slate-200">1N4007</span> (<span class="font-mono text-slate-200">02N–02Q</span>), and <span class="font-mono text-slate-200">470µF</span> (<span class="font-mono text-slate-200">14O–14P</span>).</p>
-          </div>
-        </div>
+        <p id="inspSummary" class="text-xs text-slate-300 leading-relaxed mb-3"></p>
+        <div id="inspPinGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"></div>
       </div>
     </section>
 
-    <!-- RIGHT COLUMN (5/12): Voltage-Sag Power Safety Monitor + Lab Tabs -->
-    <aside class="lg:col-span-5 flex flex-col gap-4">
-
-      <!-- 1. POWER, VOLTAGE-SAG & CURRENT SAFETY MONITOR -->
-      <div class="rounded-2xl bg-slate-900/95 border border-slate-800 p-4 shadow-lg">
-        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
-          <div>
-            <h2 class="text-sm font-bold text-white flex items-center gap-2">
-              Power, Voltage-Sag &amp; Current Safety Lab
-            </h2>
-            <p class="text-[11px] text-slate-400">100% CR2032-Safe Per-Mode Auto-Limiter + Sag Physics</p>
-          </div>
-          <button id="btnPowerToggle" type="button" class="flex items-center gap-2 px-3 py-1.5 rounded-xl border transition-all bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/20">
-            <span id="powerDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
-            <span id="powerLabel" class="text-xs font-mono font-bold">PWR: ON</span>
-          </button>
-        </div>
-
-        <div class="mt-3">
-          <label for="powerSourceSelect" class="block text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold mb-1.5">
-            Power Source &amp; Cell State
-          </label>
-          <select id="powerSourceSelect" class="w-full rounded-xl bg-slate-950 border border-slate-700/90 px-3 py-2 text-xs font-medium text-slate-100 focus:outline-none focus:border-pink-500 transition cursor-pointer">
-            <option value="cr2032_fresh">2× CR2032 — Fresh Cells (+ 1N4007 + 470µF)</option>
-            <option value="cr2032_mid">2× CR2032 — Half-Used Cells (Everyday Sag Test)</option>
-            <option value="usb_lipo">5V USB Bench Supply (or 3.7V LiPo bypassing 1N4007)</option>
-          </select>
-          <p id="powerSourceSpecs" class="mt-1.5 text-[11px] text-slate-400 leading-snug"></p>
-        </div>
-
-        <!-- 100% CR2032-Safe Mode Limiter + Brightness Slider -->
-        <div class="mt-3 p-3 rounded-xl bg-slate-950/75 border border-slate-800/90 space-y-2">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="inline-flex items-center gap-2 text-xs font-semibold text-emerald-300 cursor-pointer select-none">
-              <input id="toggleSafeModeCap" type="checkbox" checked class="accent-emerald-500 w-3.5 h-3.5 rounded cursor-pointer" />
-              <span>Safe Mode Limiter (100% CR2032-Safe)</span>
-            </label>
-            <span id="safeCapPill" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-              Safe Cap Active: 8%
-            </span>
-          </div>
-
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-xs font-mono text-amber-300 font-semibold">
-              Brightness: <span id="valBright" class="text-white">8% (20/255)</span>
-            </span>
-            <button id="btnAutoSafe" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/45 text-emerald-300 text-[11px] font-semibold transition flex items-center gap-1">
-              <span>Auto-Safe Brightness</span>
-            </button>
-          </div>
-          <input id="sliderBright" type="range" min="1" max="100" value="8" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #f59e0b);" />
-        </div>
-
-        <!-- Live Current, Loaded Voltage Rail & Runtime Telemetry -->
-        <div class="mt-3 p-3 rounded-xl bg-slate-950/95 border border-slate-800 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-baseline gap-2">
-              <span id="currentReadout" class="text-lg font-mono font-bold text-white">23.8 mA</span>
-              <span class="text-[10px] font-mono text-slate-400">
-                (Idle: <span id="idleMaReadout" class="text-slate-300">16.5</span> + RGB: <span id="activeMaReadout" class="text-pink-300">7.3</span>)
-              </span>
-            </div>
-            <span id="batterySafetyBadge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
-              Safe
-            </span>
-          </div>
-
-          <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
-            <div class="px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex flex-col">
-              <span class="text-[9.5px] text-slate-400">Loaded V_rail</span>
-              <span id="railVoltReadout" class="font-bold text-emerald-300">4.57 V</span>
-            </div>
-            <div class="px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex flex-col">
-              <span class="text-[9.5px] text-slate-400">Est. Runtime</span>
-              <span id="runtimeReadout" class="font-bold text-sky-300">2.1 hrs</span>
-            </div>
-            <div class="px-2 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 flex flex-col">
-              <span class="text-[9.5px] text-slate-400">Peak Frame</span>
-              <span id="peakCurrentReadout" class="font-bold text-slate-200">45 mA</span>
-            </div>
-          </div>
-
-          <div class="relative h-3 w-full rounded-full bg-slate-800 overflow-hidden">
-            <div id="currentBar" class="h-full rounded-full transition-all duration-100 bg-emerald-400" style="width: 30%;"></div>
-            <div id="safeLineMarker" class="absolute top-0 bottom-0 w-0.5 bg-emerald-200/90" style="left: 40%;" title="Safe Continuous Limit"></div>
-            <div id="burstLineMarker" class="absolute top-0 bottom-0 w-0.5 bg-amber-300/90" style="left: 66%;" title="Blue-Sag / Burst Threshold"></div>
-          </div>
-
-          <div class="flex justify-between text-[10px] font-mono text-slate-400">
-            <span>0 mA</span>
-            <span id="limitLabels" class="text-slate-300">Safe ≤32 mA · Sag ≥53 mA</span>
-            <span>Min V: 3.70 V</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. INTERACTIVE LAB TABS -->
-      <div class="rounded-2xl bg-slate-900/95 border border-slate-800 shadow-lg overflow-hidden flex flex-col">
-        <div class="grid grid-cols-3 bg-slate-950/90 border-b border-slate-800 p-1.5 gap-1" role="tablist">
-          <button data-tab="animations" class="lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition bg-slate-800 text-white shadow-sm">
-            Modes (6)
-          </button>
-          <button data-tab="pinklab" class="lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-white hover:bg-slate-900">
-            Color &amp; Pink Lab
-          </button>
-          <button data-tab="sketch" class="lab-tab px-2 py-2 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-white hover:bg-slate-900">
-            ATtiny85 Sketch
-          </button>
-        </div>
-
-        <!-- TAB 1: MODES -->
-        <div id="tab-animations" class="tab-panel p-4 space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">6 CR2032-Safe Modes</h3>
-              <p class="text-[11px] text-slate-400"><span class="font-mono text-purple-300">MODE</span> (<span class="font-mono">01R–04T</span>) · <span class="font-mono text-pink-300">COLOR</span> (<span class="font-mono">11R–14T</span>)</p>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <button id="btnSimModeBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-purple-300 border border-purple-500/30 transition">
-                MODE Btn
-              </button>
-              <button id="btnSimColorBtn" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-pink-300 border border-pink-500/30 transition">
-                COLOR Btn
-              </button>
-            </div>
-          </div>
-
-          <div id="patternGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <button data-pattern="heartbeat" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-pink-500/15 border-pink-500/55 text-pink-100">
-              <div class="flex items-center justify-between mb-0.5">
-                <span class="text-xs font-bold">1. Heartbeat Pulse</span>
-                <span id="capBadge-heartbeat" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-pink-500/20 text-pink-300">Cap 8%</span>
-              </div>
-              <p class="text-[11px] text-slate-400">Realistic lub-dub double-thump glow.</p>
-            </button>
-
-            <button data-pattern="sparkle" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
-              <div class="flex items-center justify-between mb-0.5">
-                <span class="text-xs font-bold">2. Pink Sparkle</span>
-                <span id="capBadge-sparkle" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Cap 30%</span>
-              </div>
-              <p class="text-[11px] text-slate-400">Low-duty glints — brightest for CR2032!</p>
-            </button>
-
-            <button data-pattern="chase" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
-              <div class="flex items-center justify-between mb-0.5">
-                <span class="text-xs font-bold">3. Clockwise Chase</span>
-                <span id="capBadge-chase" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300">Cap 19%</span>
-              </div>
-              <p class="text-[11px] text-slate-400">Smooth 3-LED glowing tail around rim.</p>
-            </button>
-
-            <button data-pattern="twincomets" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
-              <div class="flex items-center justify-between mb-0.5">
-                <span class="text-xs font-bold">4. Twin Comets</span>
-                <span id="capBadge-twincomets" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-300">Cap 11%</span>
-              </div>
-              <p class="text-[11px] text-slate-400">Two opposite 3-LED comets 180° apart.</p>
-            </button>
-
-            <button data-pattern="symfill" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
-              <div class="flex items-center justify-between mb-0.5">
-                <span class="text-xs font-bold">5. Symmetric Fill</span>
-                <span id="capBadge-symfill" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-emerald-300">Cap 6%</span>
-              </div>
-              <p class="text-[11px] text-slate-400">Fills Tip 0 up both halves to Top Dip.</p>
-            </button>
-
-            <button data-pattern="solid" class="pattern-btn text-left p-2.5 rounded-xl border transition bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-700">
-              <div class="flex items-center justify-between mb-0.5">
-                <span class="text-xs font-bold">6. Solid Glow</span>
-                <span id="capBadge-solid" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">Cap 4%</span>
-              </div>
-              <p class="text-[11px] text-slate-400">All LEDs steady on (auto-capped safe).</p>
-            </button>
-          </div>
-
-          <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-              <span id="animColorDot" class="w-5 h-5 rounded-full border border-white/30 shrink-0" style="background: rgb(255,15,115); box-shadow: 0 0 12px rgb(255,15,115);"></span>
-              <div>
-                <div id="animColorName" class="text-xs font-semibold text-white">Hot Neon Pink</div>
-                <div id="animColorRgb" class="text-[10px] font-mono text-slate-400">RGB(255, 15, 115) · Default Power-On</div>
-              </div>
-            </div>
-            <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
-              <input id="toggleAutoColorCycle" type="checkbox" class="accent-pink-500 rounded cursor-pointer" />
-              <span>Color Cycle</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- TAB 2: COLOR & PINK SHADE LAB -->
-        <div id="tab-pinklab" class="tab-panel hidden p-4 space-y-3.5">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">Calibrated Pink Shade Lab</h3>
-              <p class="text-[11px] text-slate-400">Always boots Pink · COLOR button (11R–14T) cycles 6 firmware colors</p>
-            </div>
-            <div class="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800">
-              <span id="liveColorSwatch" class="w-4 h-4 rounded-full border border-white/30" style="background: rgb(255,15,115); box-shadow: 0 0 10px rgb(255,15,115);"></span>
-              <span id="liveHexText" class="text-[11px] font-mono text-slate-200">#FF0F73</span>
-            </div>
-          </div>
-
-          <div>
-            <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">6 Curated Pink Presets</span>
-            <div id="pinkPresetGrid" class="grid grid-cols-2 gap-1.5"></div>
-          </div>
-
-          <div>
-            <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-1.5">COLOR Button Palette (Always Boots Pink)</span>
-            <div id="altPresetGrid" class="grid grid-cols-3 gap-1.5"></div>
-          </div>
-
-          <div class="space-y-2.5 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-mono text-red-400 font-semibold">R · Red Channel</span>
-                <span id="valR" class="font-mono text-slate-200">255</span>
-              </div>
-              <input id="sliderR" type="range" min="0" max="255" value="255" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #ef4444);" />
-            </div>
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-mono text-emerald-400 font-semibold">G · Green (Adds Pastel Softness)</span>
-                <span id="valG" class="font-mono text-slate-200">15</span>
-              </div>
-              <input id="sliderG" type="range" min="0" max="255" value="15" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #10b981);" />
-            </div>
-            <div>
-              <div class="flex justify-between text-xs mb-1">
-                <span class="font-mono text-sky-400 font-semibold">B · Blue (Cool Magenta Shift)</span>
-                <span id="valB" class="font-mono text-slate-200">115</span>
-              </div>
-              <input id="sliderB" type="range" min="0" max="255" value="115" class="lab-slider w-full" style="background: linear-gradient(90deg, #1e293b, #38bdf8);" />
-            </div>
-          </div>
-        </div>
-
-        <!-- TAB 3: PRODUCTION INTEGER-MATH ATTINY85 SKETCH -->
-        <div id="tab-sketch" class="tab-panel hidden p-4 space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono">ATtiny85 Integer Sketch (.ino)</h3>
-              <p class="text-[11px] text-slate-400">Dedicated MODE &amp; COLOR pins · CR2032-Safe MODE_CAP[6]</p>
-            </div>
-            <button id="btnCopyCode" type="button" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-              </svg>
-              <span>Copy Full Sketch</span>
-            </button>
-          </div>
-
-          <div class="p-2.5 rounded-xl bg-slate-950/85 border border-slate-800 space-y-1.5">
-            <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400">LED Chip Color Order (Verify on Breadboard First!)</span>
-            <div class="grid grid-cols-2 gap-1.5" role="group" aria-label="NeoPixel Color Order">
-              <button id="btnOrderRgb" data-order="NEO_RGB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-pink-600 text-white">
-                NEO_RGB (This Kit · Verified)
-              </button>
-              <button id="btnOrderGrb" data-order="NEO_GRB" class="order-btn px-2 py-1.5 rounded-lg text-[11px] font-mono font-semibold transition bg-slate-900 text-slate-300 hover:text-white border border-slate-800">
-                NEO_GRB (Std Worldsemi WS2812D-F5)
-              </button>
-            </div>
-          </div>
-
-          <pre id="codeSnippet" class="p-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-200 overflow-x-auto max-h-[395px] overflow-y-auto leading-relaxed whitespace-pre"></pre>
-          <textarea id="copyHelper" class="sr-only" aria-hidden="true"></textarea>
-        </div>
-      </div>
-
-    </aside>
+    <!-- RIGHT COLUMN (5/12): Dynamic Project Plugin Slot (or Default BOM/Wire Lab) -->
+    <aside id="pluginSidebarMount" class="lg:col-span-5 flex flex-col gap-4"></aside>
 
     <!-- ===================================================================== -->
-    <!-- INTERACTIVE BUILD STUDIO PANEL (Native Right Column on Desktop / Sheet on Mobile) -->
+    <!-- UNIVERSAL INTERACTIVE BUILD STUDIO PANEL                              -->
     <!-- ===================================================================== -->
     <div id="tutorialPanel" class="lg:col-span-5" role="complementary" aria-label="Build Tutorial" aria-hidden="true">
-      <!-- Top Studio Header + Phase + 2D/3D Switcher -->
       <div class="tut-header px-4 pt-3.5 pb-3 border-b border-slate-800/90 shrink-0 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="w-2.5 h-2.5 rounded-full bg-pink-500 shadow-[0_0_10px_#ec4899] shrink-0"></span>
-            <span id="tutPhaseBadge" class="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-pink-500/15 text-pink-300 border border-pink-500/35 truncate">
-              Phase 1 · Setup
-            </span>
-            <span id="tutStepCounter" class="text-[11px] font-mono font-semibold text-slate-300 whitespace-nowrap">
-              Step 1 / 21
-            </span>
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#22d3ee] shrink-0"></span>
+            <span id="tutPhaseBadge" class="text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 truncate">Phase 1</span>
+            <span id="tutStepCounter" class="text-[11px] font-mono font-semibold text-slate-300 whitespace-nowrap">Step 1</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
-            <button id="tutToggle3dBtn" type="button"
-              class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition">
-              3D World
-            </button>
-            <button id="tutMinimizeBtn" type="button"
-              class="tut-mobile-only px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition border border-slate-700">
-              Minimize
-            </button>
-            <button id="tutCloseBtn" type="button"
-              class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition border border-slate-700">
-              Exit
-            </button>
+            <button id="tutToggle3dBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/40 transition">3D World</button>
+            <button id="tutMinimizeBtn" type="button" class="tut-mobile-only px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition border border-slate-700">Minimize</button>
+            <button id="tutCloseBtn" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white transition border border-slate-700">Exit</button>
           </div>
         </div>
 
-        <!-- Smooth Gradient Progress Bar -->
         <div class="w-full h-1.5 rounded-full bg-slate-800/90 overflow-hidden">
-          <div id="tutProgressBar" class="h-full rounded-full transition-all duration-200" style="width: 5%; background: linear-gradient(90deg, #ec4899, #34d399);"></div>
+          <div id="tutProgressBar" class="h-full rounded-full transition-all duration-200" style="width: 5%; background: linear-gradient(90deg, #22d3ee, #34d399);"></div>
         </div>
 
-        <!-- Step Selector + Checklist Counter -->
         <div class="flex items-center gap-2">
           <select id="tutStepJump" aria-label="Jump to tutorial step"
-            class="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700/90 px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-pink-500 cursor-pointer"></select>
-          <span id="tutCheckStatus" class="shrink-0 text-[10.5px] font-mono font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">
-            0/3 checked
-          </span>
+            class="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700/90 px-2.5 py-1.5 text-xs font-mono text-slate-100 focus:outline-none focus:border-cyan-400 cursor-pointer"></select>
+          <span id="tutCheckStatus" class="shrink-0 text-[10.5px] font-mono font-semibold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 whitespace-nowrap">0/0 checked</span>
         </div>
       </div>
 
-      <!-- Scrollable Step Content Body -->
       <div id="tutPanel-body" class="p-4 space-y-3.5 text-sm">
         <div class="space-y-2.5">
           <h3 id="tutStepTitle" class="text-base font-bold text-white leading-snug tracking-tight"></h3>
@@ -686,13 +314,11 @@
 
         <div id="tutSubControls" class="hidden"></div>
 
-        <!-- Verification Checklist -->
         <div class="space-y-1.5">
           <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Before Moving On — Check Off Each Item</div>
           <div id="tutChecklist" class="space-y-1.5"></div>
         </div>
 
-        <!-- Tip, Expected Result & Target Pads -->
         <div class="space-y-2.5 pt-1">
           <div id="tutTipBox" class="p-3 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-100 leading-relaxed hidden">
             <div class="font-semibold text-amber-300 mb-1 flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider">Beginner Tip &amp; Safety</div>
@@ -709,30 +335,31 @@
         </div>
       </div>
 
-      <!-- Sticky Bottom Prev / Next Navigation Footer -->
       <div class="tut-footer px-4 py-3 border-t border-slate-800/90 bg-slate-950/90 flex items-center justify-between gap-2 shrink-0">
-        <button id="tutPrevBtn" type="button"
-          class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-30 disabled:cursor-not-allowed">
-          ← Previous
-        </button>
-        <span id="tutFooterHint" class="text-[10.5px] font-mono text-slate-400 hidden sm:inline-block">Keys: ← / → · Esc</span>
-        <button id="tutNextBtn" type="button"
-          class="px-4 py-2 rounded-xl text-xs font-bold bg-pink-600 hover:bg-pink-500 text-white shadow-sm transition">
-          Next Step →
-        </button>
+        <button id="tutPrevBtn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition disabled:opacity-30 disabled:cursor-not-allowed">← Previous</button>
+        <span class="text-[10.5px] font-mono text-slate-400 hidden sm:inline-block">Keys: ← / → · Esc</span>
+        <button id="tutNextBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white shadow-sm transition">Next Step →</button>
       </div>
     </div>
   </main>
 
-  <!-- Ordered classic scripts (file:// compatible, no server required) -->
-  <script src="simulator/config.js"></script>
-  <script src="simulator/traces.js"></script>
-  <script src="simulator/sketch.js"></script>
-  <script src="simulator/inspector.js"></script>
-  <script src="simulator/animation.js"></script>
-  <script src="simulator/renderer.js"></script>
-  <script src="simulator/world3d.js"></script>
-  <script src="simulator/tutorial.js"></script>
-  <script src="simulator/ui.js"></script>
+  <!-- Hardware Lab Project-Agnostic Core Engine (file:// compatible, zero build) -->
+  <script src="engine/core.js"></script>
+  <script src="engine/components/registry.js"></script>
+  <script src="engine/components/through_hole.js"></script>
+  <script src="engine/components/modules.js"></script>
+  <script src="engine/inspector.js"></script>
+  <script src="engine/board2d.js"></script>
+  <script src="engine/world3d.js"></script>
+  <script src="engine/tutorial.js"></script>
+  <script src="engine/shell.js"></script>
+
+  <!-- PROJECTS:BEGIN (auto-synced by tools/sync_projects.py) -->
+  <script src="projects/attiny85-heart-keychain/project.js"></script>
+  <script src="projects/attiny85-heart-keychain/plugin.js"></script>
+  <script src="projects/esp32-s3-handheld/project.js"></script>
+  <script src="projects/esp32-s3-handheld/plugin.js"></script>
+  <script src="projects/registry.js"></script>
+  <!-- PROJECTS:END -->
 </body>
 </html>

@@ -1,0 +1,197 @@
+body {
+  background-color: #070a10;
+  background-image:
+    radial-gradient(rgba(148, 163, 184, 0.1) 1px, transparent 1px),
+    radial-gradient(circle at 15% 10%, rgba(255, 15, 115, 0.08), transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(20, 184, 166, 0.08), transparent 45%);
+  background-size: 20px 20px, 100% 100%, 100% 100%;
+}
+
+input[type="range"].lab-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 9999px;
+  outline: none;
+  cursor: pointer;
+}
+input[type="range"].lab-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 2px solid #090d16;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.7);
+  transition: transform 0.12s ease;
+}
+input[type="range"].lab-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.18);
+}
+input[type="range"].lab-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  background: #f8fafc;
+  border: 2px solid #090d16;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.svg-interactive {
+  cursor: pointer;
+  transition: filter 0.14s ease, opacity 0.14s ease;
+}
+.svg-interactive:hover {
+  filter: brightness(1.16);
+}
+
+@keyframes padPulse {
+  0%, 100% { stroke-opacity: 1; transform: scale(1); }
+  50% { stroke-opacity: 0.4; transform: scale(1.12); }
+}
+.pad-highlight {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: padPulse 1.3s ease-in-out infinite;
+}
+
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #0a0e17; }
+::-webkit-scrollbar-thumb { background: #26334a; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #3b4f73; }
+
+select option {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* Additional offline utility helpers for multi-project Hardware Lab themes */
+.bg-teal-500\/15 { background-color: rgba(20, 184, 166, 0.15); }
+.bg-teal-600 { background-color: #0d9488; }
+.text-teal-300 { color: #5eead4; }
+.border-teal-500\/40 { border-color: rgba(20, 184, 166, 0.4); }
+.bg-orange-500\/15 { background-color: rgba(249, 115, 22, 0.15); }
+.bg-orange-500\/20 { background-color: rgba(249, 115, 22, 0.2); }
+.text-orange-200 { color: #fed7aa; }
+.text-orange-300 { color: #fdba74; }
+.border-orange-500\/35 { border-color: rgba(249, 115, 22, 0.35); }
+.border-orange-500\/40 { border-color: rgba(249, 115, 22, 0.4); }
+.accent-orange-400 { accent-color: #fb923c; }
+.accent-red-500 { accent-color: #ef4444; }
+.accent-teal-400 { accent-color: #2dd4bf; }
+.bg-cyan-950\/35 { background-color: rgba(8, 51, 68, 0.35); }
+.text-cyan-200 { color: #a5f3fc; }
+.border-cyan-500\/35 { border-color: rgba(6, 182, 212, 0.35); }
+.bg-red-950\/40 { background-color: rgba(69, 10, 10, 0.4); }
+.text-red-200 { color: #fecaca; }
+.border-red-500\/60 { border-color: rgba(239, 68, 68, 0.6); }
+
+/* ===== BUILD STUDIO / TUTORIAL PANEL ===== */
+#tutorialPanel {
+  display: none;
+  flex-direction: column;
+  background: rgba(15, 20, 32, 0.98);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(16px);
+  overflow: hidden;
+}
+
+@media (max-width: 1023px) {
+  #tutorialPanel {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 45;
+    border-radius: 1rem 1rem 0 0;
+    border-bottom: none;
+    max-height: 52vh;
+  }
+  #tutorialPanel.tut-open { display: flex; }
+  #tutorialPanel.tut-minimized { max-height: none; }
+  #tutorialPanel.tut-minimized #tutPanel-body,
+  #tutorialPanel.tut-minimized .tut-footer { display: none; }
+}
+
+@media (min-width: 1024px) {
+  .tut-mobile-only { display: none !important; }
+  body.tutorial-active main > aside { display: none !important; }
+  body.tutorial-active #tutorialPanel.tut-open {
+    display: flex;
+    position: sticky;
+    top: 84px;
+    max-height: calc(100vh - 102px);
+    border-radius: 1rem;
+  }
+  body.tutorial-active #toastBox { right: auto; left: 1.25rem; }
+}
+
+#tutPanel-body { overflow-y: auto; flex: 1 1 auto; }
+
+@keyframes tutHighlightPulse {
+  0%, 100% { stroke-opacity: 1; transform: scale(1); }
+  50% { stroke-opacity: 0.4; transform: scale(1.14); }
+}
+.tut-hole-ring {
+  fill: none;
+  animation: tutHighlightPulse 1.15s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.tut-hole-label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 8.4px;
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+#tutorialPanel .tut-step-instr code {
+  color: #f8fafc;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+
+.tut-check-item {
+  background: rgba(2, 6, 23, 0.72);
+  border: 1px solid rgb(30 41 59);
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.tut-check-item:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+}
+.tut-check-item:has(input:checked) {
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(6, 78, 59, 0.18);
+}
+.tut-check-item:has(input:checked) span {
+  text-decoration: line-through;
+  opacity: 0.62;
+  color: #a7f3d0;
+}
+
+/* ===== 3D WORLD MODE STAGE ===== */
+.world3d-viewport {
+  height: 580px;
+  touch-action: none;
+  background: radial-gradient(circle at 50% 45%, #0d1526 0%, #04070f 75%);
+}
+.world3d-viewport canvas { cursor: grab; }
+.world3d-viewport canvas:active { cursor: grabbing; }
+.world3d-badge-tl { top: 10px; left: 10px; }
+.world3d-hint-bl {
+  bottom: 10px;
+  left: 10px;
+  right: 10px;
+  width: fit-content;
+  max-width: calc(100% - 20px);
+}
