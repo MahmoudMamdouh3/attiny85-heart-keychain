@@ -1514,9 +1514,9 @@
       addBox(0.5, -16.2,  zPlasticMid, 22.5, 17.5, 0.30, [0.22, 0.26, 0.34], { alpha: 0.85 });
     }
 
-    // Steps 17–19 (and Wire Macro when holders are hidden): Visible ~6 cm flying battery pigtails
-    // emerging from 07T & 10T out the LEFT edge (+X in 3D / Col 14 in Back view) — moves WITH zTraces when exploded!
-    if (vis.stepId >= 17 && !vis.holders) {
+    // Steps 17–19 ONLY (matching 2D renderer.js): Visible ~6 cm flying battery pigtails emerging from 07T & 10T
+    // out the LEFT edge (+X in 3D / Col 14 in Back view) — hidden when unchecking CR2032s in Free Explore / Step 20+!
+    if (vis.stepId >= 17 && vis.stepId < 20) {
       addInsulatedBatteryLead([
         [mmX(7), mmY(20), -HALF_T - 0.22 + zTraces],
         [mmX(7) + 1.5, mmY(20) - 0.8, -HALF_T - 0.78 + zTraces],
