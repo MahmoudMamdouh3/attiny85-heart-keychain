@@ -136,6 +136,7 @@
     sceneDirty: true,
     activePreset: 'iso',
     autoHidHolders: false,
+    autoHidArmor: false,
   };
 
   const CAM_PRESETS = {
@@ -735,7 +736,7 @@
       frontLeds: stepId >= 12,
       backParts: stepId >= 3,
       traces: stepId >= 13,
-      kapton: stepId >= 19,
+      kapton: stepId === 19 || (stepId >= 20 && worldState.showHolders),
       holders: stepId >= 20 ? worldState.showHolders : false,
       armor: stepId >= 21 ? worldState.showArmor : false,
       unlitLeds: stepId < 20,
@@ -1077,8 +1078,8 @@
 
     // 4 Corner Unplated M2 Mounting Holes (±17.50, ±27.50 mm; ID 2.20 mm, matching PY-4cm*6cm board)
     [[-SPECS.MOUNT_X, SPECS.MOUNT_Y], [SPECS.MOUNT_X, SPECS.MOUNT_Y], [-SPECS.MOUNT_X, -SPECS.MOUNT_Y], [SPECS.MOUNT_X, -SPECS.MOUNT_Y]].forEach(([mx, my]) => {
-      addDiscZ(mx, my,  HALF_T + 0.04, SPECS.MOUNT_ID / 2,  1, 16, [0.02, 0.03, 0.06]);
-      addDiscZ(mx, my, -HALF_T - 0.04, SPECS.MOUNT_ID / 2, -1, 16, [0.02, 0.03, 0.06]);
+      addDiscZ(mx, my,  HALF_T + 0.04, SPECS.MOUNT_ID / 2,  1, 16, [0.02, 0.03, 0.06], { alpha: pcbAlpha });
+      addDiscZ(mx, my, -HALF_T - 0.04, SPECS.MOUNT_ID / 2, -1, 16, [0.02, 0.03, 0.06], { alpha: pcbAlpha });
     });
 
     // 24 Solid Silver-Tinned Top & Bottom Oval Edge Pads (Cols 02..13 @ y = ±27.50 mm, no center hole)
@@ -1662,6 +1663,19 @@
       addBox(0, -hh + 0.15, (zPlateFront + zPlateBack) / 2, SPECS.BOARD_W, 0.30, SPECS.ACRYLIC_T, aEdge, { alpha: 0.52 });
       addBox( hw - 0.15, 0, (zPlateFront + zPlateBack) / 2, 0.30, SPECS.BOARD_H, SPECS.ACRYLIC_T, aEdge, { alpha: 0.52 });
       addBox(-hw + 0.15, 0, (zPlateFront + zPlateBack) / 2, 0.30, SPECS.BOARD_H, SPECS.ACRYLIC_T, aEdge, { alpha: 0.52 });
+    }
+
+    // Re-sync or clear pinned/hovered wire references after scene rebuild (prevents stale ghost wires on layer toggle/explode/density!)
+    worldState.hoveredWire = null;
+    if (worldState.pinnedWire) {
+      const pw = worldState.pinnedWire;
+      const matched = wireTargets.find(w =>
+        w.net === pw.net &&
+        w.fromCoord[0] === pw.fromCoord?.[0] && w.fromCoord[1] === pw.fromCoord?.[1] &&
+        w.toCoord[0] === pw.toCoord?.[0] && w.toCoord[1] === pw.toCoord?.[1]
+      );
+      worldState.pinnedWire = matched || null;
+      updateWireReadout(worldState.pinnedWire);
     }
 
     if (gl) uploadWebGLBuffers();
@@ -2653,8 +2667,8 @@
       }
     }
 
-    // 5b. Active Hovered / Pinned Physical 30 AWG Wire Highlight + Endpoint Callouts
-    const activeWire = worldState.pinnedWire || worldState.hoveredWire;
+    // 5b. Active Hovered / Pinned Physical 30 AWG Wire Highlight + Endpoint Callouts (only when viewing Back / Ghost / Exploded!)
+    const activeWire = backFacing ? (worldState.pinnedWire || worldState.hoveredWire) : null;
     if (activeWire && activeWire.pts3.length >= 2) {
       ctx.save();
       ctx.lineCap = 'round';
@@ -2820,6 +2834,9 @@
   function setPreset(name) {
     const pr = CAM_PRESETS[name] || CAM_PRESETS.iso;
     worldState.activePreset = name;
+    worldState.hoveredWire = null;
+    worldState.hoveredHit = null;
+    updateWireReadout(worldState.pinnedWire);
     worldState.goalYaw = pr.yaw;
     worldState.goalPitch = pr.pitch;
     worldState.goalDist = pr.dist;
@@ -2827,23 +2844,41 @@
     worldState.goalTy = pr.ty;
     worldState.goalTz = pr.tz;
     if (name === 'wires') {
-      // Automatically hide CR2032 holders so all back wiring is 100% unobstructed!
-      const cb = document.getElementById('toggleWorldHolders');
-      if (cb && cb.checked) {
-        cb.checked = false;
+      // Automatically hide CR2032 holders & Acrylic Armor so all back wiring is 100% unobstructed!
+      const cbH = document.getElementById('toggleWorldHolders');
+      if (cbH && cbH.checked) {
+        cbH.checked = false;
         worldState.showHolders = false;
         worldState.autoHidHolders = true;
         worldState.sceneDirty = true;
       }
-    } else if (worldState.autoHidHolders) {
-      // Restore CR2032 holders cleanly when leaving Wire Macro (prevents hidden holders on Step 20!)
-      const cb = document.getElementById('toggleWorldHolders');
-      if (cb && !cb.checked) {
-        cb.checked = true;
-        worldState.showHolders = true;
+      const cbA = document.getElementById('toggleWorldArmor');
+      if (cbA && cbA.checked) {
+        cbA.checked = false;
+        worldState.showArmor = false;
+        worldState.autoHidArmor = true;
         worldState.sceneDirty = true;
       }
-      worldState.autoHidHolders = false;
+    } else {
+      if (worldState.autoHidHolders) {
+        // Restore CR2032 holders cleanly when leaving Wire Macro (prevents hidden holders on Step 20!)
+        const cbH = document.getElementById('toggleWorldHolders');
+        if (cbH && !cbH.checked) {
+          cbH.checked = true;
+          worldState.showHolders = true;
+          worldState.sceneDirty = true;
+        }
+        worldState.autoHidHolders = false;
+      }
+      if (worldState.autoHidArmor) {
+        const cbA = document.getElementById('toggleWorldArmor');
+        if (cbA && !cbA.checked) {
+          cbA.checked = true;
+          worldState.showArmor = true;
+          worldState.sceneDirty = true;
+        }
+        worldState.autoHidArmor = false;
+      }
     }
     document.querySelectorAll('.world-cam-btn').forEach(b => {
       const act = b.dataset.cam === name;
@@ -2968,8 +3003,11 @@
         worldState.pinnedWire = null;
         updateWireReadout(null);
         if (Sim.state.pinnedItem) {
-          Sim.state.pinnedItem = null;
-          document.getElementById('btnClearPin').classList.add('hidden');
+          if (typeof Sim.clearPinnedSelection === 'function') Sim.clearPinnedSelection(false);
+          else {
+            Sim.state.pinnedItem = null;
+            document.getElementById('btnClearPin').classList.add('hidden');
+          }
         }
         return;
       }
@@ -3046,8 +3084,23 @@
       if (ambLbl) ambLbl.textContent = fmtAmbientLabel(30);
       worldState.godRays = true;
       if (godRayCb) godRayCb.checked = true;
+      worldState.showHolders = true;
+      worldState.autoHidHolders = false;
+      const holdCb = document.getElementById('toggleWorldHolders');
+      if (holdCb) holdCb.checked = true;
+      worldState.showArmor = true;
+      worldState.autoHidArmor = false;
+      const armorCb = document.getElementById('toggleWorldArmor');
+      if (armorCb) armorCb.checked = true;
+      worldState.ghostPcb = false;
+      const ghostCb = document.getElementById('toggleWorldGhostPcb');
+      if (ghostCb) ghostCb.checked = false;
       worldState.autoSpin = false;
       document.getElementById('toggleWorldSpin').checked = false;
+      worldState.pinnedWire = null;
+      worldState.hoveredWire = null;
+      worldState.hoveredHit = null;
+      updateWireReadout(null);
       setPreset('iso');
       worldState.sceneDirty = true;
     });
@@ -3064,6 +3117,7 @@
     });
     document.getElementById('toggleWorldArmor').addEventListener('change', (e) => {
       worldState.showArmor = e.target.checked;
+      worldState.autoHidArmor = false;
       worldState.sceneDirty = true;
     });
     document.getElementById('toggleWorldGhostPcb').addEventListener('change', (e) => {
@@ -3105,6 +3159,10 @@
       resizeCanvases();
       worldState.sceneDirty = true;
       renderWorldFrame();
+    } else {
+      worldState.hoveredHit = null;
+      worldState.hoveredWire = null;
+      if (typeof Sim.hideHoverTooltip === 'function') Sim.hideHoverTooltip();
     }
   }
 

@@ -213,19 +213,40 @@
     }
   }
 
-  function clearPinnedSelection() {
+  let defaultInspectorHtml = null;
+
+  function clearPinnedSelection(resetPanel = false) {
     Sim.state.pinnedItem = null;
-    document.getElementById('btnClearPin').classList.add('hidden');
+    const clearBtn = document.getElementById('btnClearPin');
+    if (clearBtn) clearBtn.classList.add('hidden');
     const badgeEl = document.getElementById('inspCoordBadge');
     if (badgeEl) badgeEl.textContent = 'Hover or click any LED / part';
+    if (resetPanel && defaultInspectorHtml) {
+      const titleEl = document.getElementById('inspTitle');
+      const sumEl   = document.getElementById('inspSummary');
+      const gridEl  = document.getElementById('inspPinGrid');
+      if (titleEl) titleEl.textContent = defaultInspectorHtml.title;
+      if (sumEl)   sumEl.innerHTML     = defaultInspectorHtml.summary;
+      if (gridEl)  gridEl.innerHTML    = defaultInspectorHtml.grid;
+    }
     renderSelectionHighlights();
   }
 
   function initInspectorEvents() {
+    const titleEl = document.getElementById('inspTitle');
+    const sumEl   = document.getElementById('inspSummary');
+    const gridEl  = document.getElementById('inspPinGrid');
+    if (titleEl && sumEl && gridEl) {
+      defaultInspectorHtml = {
+        title: titleEl.textContent,
+        summary: sumEl.innerHTML,
+        grid: gridEl.innerHTML,
+      };
+    }
     document.getElementById('perfboardSvg').addEventListener('click', () => {
       if (Sim.state.pinnedItem) clearPinnedSelection();
     });
-    document.getElementById('btnClearPin').addEventListener('click', clearPinnedSelection);
+    document.getElementById('btnClearPin').addEventListener('click', () => clearPinnedSelection(false));
   }
 
   Object.assign(Sim, {
@@ -234,6 +255,7 @@
     bindInspectorEvents,
     updateInspectorPanel,
     renderSelectionHighlights,
+    clearPinnedSelection,
     initInspectorEvents,
   });
 })(window.HeartSim = window.HeartSim || {});

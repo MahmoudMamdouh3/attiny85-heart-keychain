@@ -10,9 +10,13 @@
     const defaultPcts = Sim.MODE_SAFE_PCT[n];
     const customCaps = opts.customCaps || {};
     const powerSource = opts.powerSource || 'cr2032_fresh';
-    const modePcts = Sim.PATTERNS.map(p =>
-      typeof customCaps[p] === 'number' ? customCaps[p] : defaultPcts[p]
-    );
+    const enforceSafe = opts.safeModeCap !== undefined ? opts.safeModeCap : false;
+    const modePcts = Sim.PATTERNS.map(p => {
+      if (typeof customCaps[p] === 'number') {
+        return enforceSafe ? Math.min(customCaps[p], defaultPcts[p]) : customCaps[p];
+      }
+      return defaultPcts[p];
+    });
     const modeBytes = modePcts.map(pct => Math.max(1, Math.min(255, Math.round((pct / 100) * 255))));
     const modeCapList = modeBytes.join(', ');
     const isDefaultCaps = Sim.PATTERNS.every((p, i) => modePcts[i] === defaultPcts[p]);
@@ -189,13 +193,14 @@ void loop() {
   }
 
   function updateCodeSnippet() {
-    const { density, bootR, bootG, bootB, bootName, colorOrder, customModeCaps, powerSource } = Sim.state;
+    const { density, bootR, bootG, bootB, bootName, colorOrder, customModeCaps, powerSource, safeModeCap } = Sim.state;
     const codeEl = document.getElementById('codeSnippet');
     if (codeEl) {
       codeEl.textContent = generateSketch(density, bootR, bootG, bootB, colorOrder, {
         bootName,
         customCaps: customModeCaps[density] || {},
         powerSource,
+        safeModeCap,
       });
     }
   }

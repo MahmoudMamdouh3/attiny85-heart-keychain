@@ -131,14 +131,13 @@
       btn.classList.toggle('text-slate-200', !act);
     });
     const custom = Sim.state.customModeCaps[Sim.state.density]?.[pat];
+    const safeCap = Sim.currentSafeCap();
     if (Sim.state.safeModeCap) {
-      const safeCap = Sim.currentSafeCap();
       Sim.state.brightnessPct = typeof custom === 'number' ? Math.min(custom, safeCap) : safeCap;
-      document.getElementById('sliderBright').value = Sim.state.brightnessPct;
-    } else if (typeof custom === 'number') {
-      Sim.state.brightnessPct = custom;
-      document.getElementById('sliderBright').value = Sim.state.brightnessPct;
+    } else {
+      Sim.state.brightnessPct = typeof custom === 'number' ? custom : safeCap;
     }
+    document.getElementById('sliderBright').value = Sim.state.brightnessPct;
     syncBrightnessReadout();
   }
 
@@ -148,6 +147,9 @@
   }
 
   function cycleColor() {
+    Sim.state.autoColorCycle = false;
+    const autoCb = document.getElementById('toggleAutoColorCycle');
+    if (autoCb) autoCb.checked = false;
     const pal = Sim.activeColorPalette();
     Sim.state.colorIdx = (Sim.state.colorIdx + 1) % pal.length;
     const c = pal[Sim.state.colorIdx];
@@ -177,6 +179,7 @@
 
   function setViewMode(view) {
     Sim.state.viewMode = view;
+    if (typeof Sim.hideHoverTooltip === 'function') Sim.hideHoverTooltip();
     document.querySelectorAll('.view-btn').forEach(b => {
       const act = b.dataset.view === view;
       const isWorldBtn = b.dataset.view === 'world';
@@ -195,6 +198,9 @@
     }
     if (typeof Sim.syncTutorial3dBtn === 'function') {
       Sim.syncTutorial3dBtn();
+    }
+    if (Sim.state.pinnedItem && typeof Sim.updateInspectorPanel === 'function') {
+      Sim.updateInspectorPanel(Sim.state.pinnedItem, true);
     }
     Sim.renderBoard();
   }
@@ -225,8 +231,12 @@
     document.querySelectorAll('.density-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.density = Number(btn.dataset.density);
-        state.pinnedItem = null;
-        document.getElementById('btnClearPin').classList.add('hidden');
+        if (typeof Sim.clearPinnedSelection === 'function') {
+          Sim.clearPinnedSelection(true);
+        } else {
+          state.pinnedItem = null;
+          document.getElementById('btnClearPin').classList.add('hidden');
+        }
         document.querySelectorAll('.density-btn').forEach(b => {
           const act = Number(b.dataset.density) === state.density;
           b.className = act
@@ -234,10 +244,14 @@
             : 'density-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800';
         });
         syncModeCapBadges();
+        const custom = state.customModeCaps[state.density]?.[state.pattern];
+        const safeCap = Sim.currentSafeCap();
         if (state.safeModeCap) {
-          state.brightnessPct = Sim.currentSafeCap();
-          document.getElementById('sliderBright').value = state.brightnessPct;
+          state.brightnessPct = typeof custom === 'number' ? Math.min(custom, safeCap) : safeCap;
+        } else {
+          state.brightnessPct = typeof custom === 'number' ? custom : safeCap;
         }
+        document.getElementById('sliderBright').value = state.brightnessPct;
         syncBrightnessReadout();
         Sim.updateCodeSnippet();
         if (state.tutorialMode && typeof Sim.refreshTutorialStep === 'function') {
@@ -314,10 +328,14 @@
       } else {
         state.safeModeCap = true;
         capCb.checked = true;
-        state.customModeCaps[state.density] = {};
+        state.customModeCaps = { 12: {}, 10: {} };
         const cap = Sim.currentSafeCap();
         state.brightnessPct = cap;
         document.getElementById('sliderBright').value = cap;
+      }
+      const holdersCb = document.getElementById('toggleWorldHolders');
+      if (holdersCb && holdersCb.nextElementSibling) {
+        holdersCb.nextElementSibling.textContent = state.powerSource === 'usb_lipo' ? 'USB Pack' : 'CR2032s';
       }
       syncBrightnessReadout();
       Sim.updateCodeSnippet();
@@ -327,7 +345,7 @@
     document.getElementById('toggleSafeModeCap').addEventListener('change', (e) => {
       state.safeModeCap = e.target.checked;
       if (state.safeModeCap) {
-        state.customModeCaps[state.density] = {};
+        state.customModeCaps = { 12: {}, 10: {} };
         state.brightnessPct = Sim.currentSafeCap();
         document.getElementById('sliderBright').value = state.brightnessPct;
         showToast(`CR2032 Safe Limiter ON (reset to verified safe caps: ${state.brightnessPct}%)`);

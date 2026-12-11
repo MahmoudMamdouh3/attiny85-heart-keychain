@@ -1317,6 +1317,12 @@
   }
 
   function openTutorial() {
+    if (typeof Sim.clearPinnedSelection === 'function') {
+      Sim.clearPinnedSelection(false);
+    }
+    if (typeof Sim.hideHoverTooltip === 'function') {
+      Sim.hideHoverTooltip();
+    }
     const l = Sim.state.layers;
     tutState.savedLayers = { vcc: l.vcc, gnd: l.gnd, data: l.data, ctrl: l.ctrl };
     tutState.inWireStep = false;

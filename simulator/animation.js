@@ -177,9 +177,15 @@
       : 0;
 
     state.liveVRail = instantVRail;
-    smoothedActiveMa = smoothedActiveMa * 0.88 + activeRgbMa * 0.12;
-    smoothedTotalMa  = smoothedTotalMa * 0.88 + instantTotalMa * 0.12;
-    smoothedVRail    = smoothedVRail * 0.85 + instantVRail * 0.15;
+    if (!state.powerOn) {
+      smoothedActiveMa = 0;
+      smoothedTotalMa  = 0;
+      smoothedVRail    = 0;
+    } else {
+      smoothedActiveMa = smoothedActiveMa * 0.88 + activeRgbMa * 0.12;
+      smoothedTotalMa  = smoothedTotalMa * 0.88 + instantTotalMa * 0.12;
+      smoothedVRail    = smoothedVRail * 0.85 + instantVRail * 0.15;
+    }
 
     applyLedVisuals();
     if (typeof Sim.renderWorldFrame === 'function') {
