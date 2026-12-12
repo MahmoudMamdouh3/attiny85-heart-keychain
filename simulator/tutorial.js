@@ -822,7 +822,7 @@
     const h = 15.0;
     const SVG_MIN_X = 6, SVG_MAX_X = 514, SVG_MIN_Y = 6, SVG_MAX_Y = 789;
 
-    resolved.forEach(({ dispLabel, stroke, p }) => {
+    resolved.forEach(({ item, dispLabel, stroke, p }) => {
       if (!dispLabel) return;
       const w = Math.max(32, Math.round(dispLabel.length * 5.4 + 10));
 
@@ -843,7 +843,7 @@
       const pushRight = (dx, dy) => offsets.push([dx + w / 2, dy - h / 2]);
       const pushLeft  = (dx, dy) => offsets.push([-dx - w / 2, dy - h / 2]);
 
-      const preferBelow = hasAbove && !hasBelow;
+      const preferBelow = (hasAbove && !hasBelow) || (item.coord && item.coord[1] === 20);
       const xShift = hasLeft && !hasRight ? 18 : (hasRight && !hasLeft ? -18 : 0);
 
       if (preferBelow) {
@@ -1313,7 +1313,7 @@
     syncTutorialPadding();
   }
 
-  function getActiveTutorialHighlightPins() {
+  function getActiveTutorialHighlightPins(viewingBackOverride) {
     if (!tutState.open) return [];
     const steps = buildTutorialSteps();
     const step = steps[tutState.stepIdx];
@@ -1333,7 +1333,7 @@
         items = leds.map(l => ({ coord: [l.col + 0.5, l.row + 0.5], label: `L${l.idx}`, color: 'cyan' }));
       }
     }
-    const isBack = step.side === 'back';
+    const isBack = typeof viewingBackOverride === 'boolean' ? viewingBackOverride : (step.side === 'back');
     const dense = items.length > 10;
     return items.map(it => ({
       coord: it.coord,

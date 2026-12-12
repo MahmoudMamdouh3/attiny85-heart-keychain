@@ -217,7 +217,7 @@ body.tutorial-active.tutorial-stage-front-controls .front-led-group {
   pointer-events: none;
 }
 body.tutorial-active.tutorial-stage-front-controls #layerBackComponents {
-  opacity: 0.6;
+  opacity: 1;
 }
 body.tutorial-active.tutorial-stage-front-controls #layerComponentsFront {
   opacity: 1;
@@ -230,22 +230,24 @@ body.tutorial-active.tutorial-stage-leds #layerLedGlows {
   pointer-events: none;
 }
 body.tutorial-active.tutorial-stage-leds #layerBackComponents {
-  opacity: 0.4;
+  opacity: 1;
 }
 body.tutorial-active.tutorial-stage-leds #layerComponentsFront {
   opacity: 1;
 }
 
-body.tutorial-active.tutorial-wire-step #layerBackPowerStage,
 body.tutorial-active.tutorial-wire-step #layerLedGlows {
   opacity: 0;
   pointer-events: none;
+}
+body.tutorial-active.tutorial-wire-step #layerBackPowerStage {
+  opacity: 0.94;
 }
 body.tutorial-active.tutorial-wire-step #layerTracesBack {
   opacity: 1 !important;
 }
 body.tutorial-active.tutorial-wire-step #layerBackComponents {
-  opacity: 0.72;
+  opacity: 0.85;
 }
 
 body.tutorial-active.tutorial-stage-back-full #layerLedGlows {
@@ -262,6 +264,10 @@ body.tutorial-active.tutorial-stage-back-full #layerBackComponents {
   opacity: 1;
 }
 
+body.tutorial-active.tutorial-stage-kapton #layerLedGlows {
+  opacity: 0;
+  pointer-events: none;
+}
 body.tutorial-active.tutorial-stage-kapton #layerBackPowerStage {
   opacity: 0.94;
 }

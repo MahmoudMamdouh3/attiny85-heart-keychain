@@ -1434,15 +1434,17 @@
         }
       }
 
-      // 5f. Rear Battery Lead Pads (Step 15+)
+      // 5f. Rear Battery Lead Pads (10T BATT- at Step 15+, 07T BATT+ at Step 16+)
       if (vis.stepId >= 15) {
         const comp = COMPS.battPads;
         const p1x = mmX(7), p2x = mmX(10), py = mmY(20);
-        addDiscZ(p1x, py, -HALF_T - 0.09, 1.10, -1, 14, [0.94, 0.27, 0.27]);
         addDiscZ(p2x, py, -HALF_T - 0.09, 1.10, -1, 14, [0.22, 0.74, 0.97]);
-        addBackFillet(7,  20, 0.76, 0.70);
         addBackFillet(10, 20, 0.76, 0.70);
-        hitTargets.push({ x: (p1x + p2x) / 2, y: py, z: -HALF_T - 0.5, r: 3.6, item: comp, action: 'comp' });
+        if (vis.stepId >= 16) {
+          addDiscZ(p1x, py, -HALF_T - 0.09, 1.10, -1, 14, [0.94, 0.27, 0.27]);
+          addBackFillet(7,  20, 0.76, 0.70);
+        }
+        hitTargets.push({ x: vis.stepId >= 16 ? (p1x + p2x) / 2 : p2x, y: py, z: -HALF_T - 0.5, r: 3.6, item: comp, action: 'comp' });
       }
     }
 
@@ -1525,9 +1527,9 @@
       });
     }
 
-    // Steps 17–19 ONLY (matching 2D renderer.js): Visible ~6 cm flying battery pigtails emerging from 07T & 10T
+    // Steps 16–19 ONLY (matching 2D renderer.js & Step 16 instructions): Visible ~6 cm flying battery pigtails emerging from 07T & 10T
     // cleanly UNDER the Kapton (-1.72 mm) & clear plastic (-1.94 mm) out the LEFT edge (+X in 3D / Col 14 in Back view)!
-    if (vis.stepId >= 17 && vis.stepId < 20) {
+    if (vis.stepId >= 16 && vis.stepId < 20) {
       addInsulatedBatteryLead([
         [mmX(7), mmY(20), -HALF_T - 0.22 + zTraces],
         [mmX(7) + 1.6, mmY(20) - 0.7, -HALF_T - 0.50 + zTraces],
@@ -2566,8 +2568,8 @@
           ctx.fillText(chipInserted ? '20U · DIP-8' : (notchScreenRight ? 'NOTCH → RIGHT' : 'NOTCH → LEFT'), pIc.sx, pIc.sy + 8);
         }
       }
-      // Steps 17–19: Label the two intentional ~6 cm flying test/battery pigtails so they're unmistakable in 3D!
-      if (vis.stepId >= 17 && vis.stepId < 20) {
+      // Steps 16–19: Label the two intentional ~6 cm flying test/battery pigtails so they're unmistakable in 3D!
+      if (vis.stepId >= 16 && vis.stepId < 20) {
         const zPig = -HALF_T - 0.68 - worldState.explode * 5.5;
         [
           [23.5, mmY(19.2), 'BATT+ (~6cm)', '#f8fafc'],
@@ -2575,11 +2577,12 @@
         ].forEach(([lx, ly, txt, col]) => {
           const p = projectPoint(lx, ly, zPig);
           if (!p.visible) return;
+          if (p.sx < -40 || p.sx > vpW + 40 || p.sy < 54 || p.sy > vpH - 42) return;
           ctx.save();
           ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';
           const tw = ctx.measureText(txt).width + 8;
           const bx = Math.max(4, Math.min(vpW - tw - 4, p.sx - tw - 4));
-          const by = Math.max(24, Math.min(vpH - 20, p.sy - 7));
+          const by = Math.max(58, Math.min(vpH - 44, p.sy - 7));
           ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
           ctx.strokeStyle = col;
           ctx.lineWidth = 1.0;
@@ -2758,56 +2761,115 @@
       ctx.restore();
     }
 
-    // 6. Build Guide Tutorial 3D Target Pad Rings + Collision-Free Labels (NEVER silently drops Steps 8/14/15!)
+    // 6. Build Guide Tutorial 3D Target Pad Rings + Collision-Free Viewport-Culled Labels
     if (Sim.state.tutorialMode && typeof Sim.getActiveTutorialHighlightPins === 'function') {
-      const pins = Sim.getActiveTutorialHighlightPins();
-      const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.16;
       const viewingBack = camPos[2] < 0;
+      const pins = Sim.getActiveTutorialHighlightPins(viewingBack);
+      const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.16;
       const zPad = viewingBack ? (-HALF_T - 0.35) : (HALF_T + 0.35);
-      const placed = [];
       const compact = pins.length > 12;
+      const TOP_SAFE = 60;
+      const BOT_SAFE = vpH - 42;
+
+      // Project & cull strictly to pins currently visible inside the 3D viewport (zero off-screen pileup on top HUD!)
+      const visiblePins = [];
       pins.forEach(pin => {
         const p = projectPoint(mmX(pin.coord[0]), mmY(pin.coord[1]), zPad);
         if (!p.visible) return;
-        const col = pin.hex || '#22d3ee';
+        if (p.sx < -8 || p.sx > vpW + 8 || p.sy < TOP_SAFE - 10 || p.sy > BOT_SAFE + 8) return;
+        const rad = Math.max(6.5, p.scale * 1.15) * pulse;
+        visiblePins.push({ pin, p, rad, col: pin.hex || '#22d3ee' });
+      });
+
+      // Draw all pulsing rings first (underneath labels)
+      visiblePins.forEach(({ p, rad, col }) => {
         ctx.strokeStyle = col;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(p.sx, p.sy, Math.max(6.5, p.scale * 1.15) * pulse, 0, Math.PI * 2);
+        ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
         ctx.stroke();
-        if (pin.label) {
-          const fontSize = compact ? 7.5 : 8.5;
-          const bh = compact ? 12 : 14;
-          const lbl = compact ? pin.label.split(' ')[0] : pin.label;
-          ctx.font = `700 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
-          const tw = Math.max(24, ctx.measureText(lbl).width + 6);
-          const candidates = [
-            [0, -18], [0, 14], [tw * 0.6, -12], [-tw * 0.6, -12], [0, -32], [0, 28],
-          ];
-          let chosen = null;
-          for (const [ox, oy] of candidates) {
-            const bx = Math.max(4, Math.min(vpW - tw - 4, p.sx + ox - tw / 2));
-            const by = Math.max(28, Math.min(vpH - 22, p.sy + oy - bh / 2));
-            const hit = placed.some(r => !(bx + tw + 2 < r.x || r.x + r.w + 2 < bx || by + bh + 2 < r.y || r.y + r.h + 2 < by));
-            if (!hit) { chosen = { x: bx, y: by, w: tw, h: bh }; break; }
+      });
+
+      const placed = [];
+      const boxHitsRing = (bx, by, bw, bh, cx, cy, cr) => {
+        const nx = Math.max(bx, Math.min(cx, bx + bw));
+        const ny = Math.max(by, Math.min(cy, by + bh));
+        return Math.hypot(cx - nx, cy - ny) < cr;
+      };
+
+      visiblePins.forEach(({ pin, p, rad, col }) => {
+        if (!pin.label) return;
+        const fontSize = compact ? 7.5 : 8.5;
+        const bh = compact ? 12 : 14;
+        const lbl = compact ? pin.label.split(' ')[0] : pin.label;
+        ctx.font = `700 ${fontSize}px "JetBrains Mono", ui-monospace, monospace`;
+        const tw = Math.max(24, ctx.measureText(lbl).width + 7);
+        const candidates = [
+          [0, -(rad + bh / 2 + 5)],
+          [0,  (rad + bh / 2 + 5)],
+          [ tw * 0.62 + rad, 0],
+          [-(tw * 0.62 + rad), 0],
+          [ tw * 0.55, -(rad + bh / 2 + 6)],
+          [-tw * 0.55, -(rad + bh / 2 + 6)],
+          [ tw * 0.55,  (rad + bh / 2 + 6)],
+          [-tw * 0.55,  (rad + bh / 2 + 6)],
+          [0, -(rad + bh * 1.6 + 9)],
+          [0,  (rad + bh * 1.6 + 9)],
+          [ tw * 0.9, -(rad + bh * 1.4 + 8)],
+          [-tw * 0.9, -(rad + bh * 1.4 + 8)],
+          [ tw * 0.9,  (rad + bh * 1.4 + 8)],
+          [-tw * 0.9,  (rad + bh * 1.4 + 8)],
+          [0, -(rad + bh * 2.7 + 12)],
+          [0,  (rad + bh * 2.7 + 12)],
+        ];
+        let best = null;
+        let bestScore = Infinity;
+        for (const [ox, oy] of candidates) {
+          const bx = Math.max(4, Math.min(vpW - tw - 4, p.sx + ox - tw / 2));
+          const by = Math.max(TOP_SAFE, Math.min(BOT_SAFE - bh, p.sy + oy - bh / 2));
+          let score = Math.hypot((bx + tw / 2) - p.sx, (by + bh / 2) - p.sy) * 0.15;
+          for (const r of placed) {
+            if (!(bx + tw + 2 < r.x || r.x + r.w + 2 < bx || by + bh + 2 < r.y || r.y + r.h + 2 < by)) {
+              score += 10000;
+            }
           }
-          if (!chosen) {
-            chosen = {
-              x: Math.max(4, Math.min(vpW - tw - 4, p.sx - tw / 2)),
-              y: Math.max(28, Math.min(vpH - 22, p.sy - 18)),
-              w: tw, h: bh
-            };
+          for (const other of visiblePins) {
+            if (boxHitsRing(bx, by, tw, bh, other.p.sx, other.p.sy, other.rad + 2)) {
+              score += 450;
+            }
           }
-          placed.push(chosen);
-          ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
-          ctx.lineWidth = 1.0;
-          ctx.fillRect(chosen.x, chosen.y, chosen.w, chosen.h);
-          ctx.strokeRect(chosen.x, chosen.y, chosen.w, chosen.h);
-          ctx.fillStyle = col;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(lbl, chosen.x + chosen.w / 2, chosen.y + chosen.h / 2 + 0.4);
+          if (score < bestScore) {
+            bestScore = score;
+            best = { x: bx, y: by, w: tw, h: bh };
+            if (score < 40) break;
+          }
         }
+        placed.push(best);
+        // Subtle leader line whenever label sits noticeably away from its ring
+        const bcx = best.x + best.w / 2;
+        const bcy = best.y + best.h / 2;
+        const dLine = Math.hypot(bcx - p.sx, bcy - p.sy);
+        if (dLine > rad + 13) {
+          const ux = (bcx - p.sx) / dLine;
+          const uy = (bcy - p.sy) / dLine;
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = 1.0;
+          ctx.beginPath();
+          ctx.moveTo(p.sx + ux * rad, p.sy + uy * rad);
+          ctx.lineTo(bcx, bcy);
+          ctx.stroke();
+          ctx.globalAlpha = 1.0;
+        }
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.0;
+        ctx.fillRect(best.x, best.y, best.w, best.h);
+        ctx.strokeRect(best.x, best.y, best.w, best.h);
+        ctx.fillStyle = col;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl, best.x + best.w / 2, best.y + best.h / 2 + 0.4);
       });
     }
   }
