@@ -1507,28 +1507,38 @@
     const zPlasticMid = -HALF_T - 1.14 + zKapton * 1.1; // -1.94 mm (0.30 mm thin plastic sheet)
     if (vis.kapton) {
       // Top Zone: Y in [+6.8, +26.8] (clears DIP-8 +5.08 mm by +1.72 mm!)
-      addBox(0, 16.8, zKaptonTop, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.42 });
+      addBox(0, 16.8, zKaptonTop, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.30 });
       // Bottom Zone: trimmed narrower (Cols 03..13 -> X in [-12.0, +13.0], Y in [-25.5, -6.0]) clearing DIP-8, 1N4007 & 470uF!
-      addBox(0.5, -15.75, zKaptonTop, 25.0, 19.5, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.42 });
-      // Thin plastic shields neatly inside each Kapton zone
-      addBox(0,   17.4,   zPlasticMid, 23.0, 18.5, 0.30, [0.22, 0.26, 0.34], { alpha: 0.85 });
-      addBox(0.5, -16.2,  zPlasticMid, 22.5, 17.5, 0.30, [0.22, 0.26, 0.34], { alpha: 0.85 });
+      addBox(0.5, -15.75, zKaptonTop, 25.0, 19.5, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.30 });
+      // Clear ~0.30 mm rigid plastic shields (translucent blister-pack sheet + crisp edge trim so wires & 07T/10T pads stay 100% visible!)
+      const pFill = [0.62, 0.78, 0.92];
+      const pEdge = [0.56, 0.80, 0.96];
+      [
+        [0,   17.4,  23.0, 18.5],
+        [0.5, -16.2, 22.5, 17.5],
+      ].forEach(([px, py, pw, ph]) => {
+        addBox(px, py, zPlasticMid, pw, ph, 0.30, pFill, { alpha: 0.22 });
+        addBox(px, py + ph / 2 - 0.14, zPlasticMid, pw, 0.28, 0.30, pEdge, { alpha: 0.50 });
+        addBox(px, py - ph / 2 + 0.14, zPlasticMid, pw, 0.28, 0.30, pEdge, { alpha: 0.50 });
+        addBox(px + pw / 2 - 0.14, py, zPlasticMid, 0.28, ph, 0.30, pEdge, { alpha: 0.50 });
+        addBox(px - pw / 2 + 0.14, py, zPlasticMid, 0.28, ph, 0.30, pEdge, { alpha: 0.50 });
+      });
     }
 
     // Steps 17–19 ONLY (matching 2D renderer.js): Visible ~6 cm flying battery pigtails emerging from 07T & 10T
-    // out the LEFT edge (+X in 3D / Col 14 in Back view) — hidden when unchecking CR2032s in Free Explore / Step 20+!
+    // cleanly UNDER the Kapton (-1.72 mm) & clear plastic (-1.94 mm) out the LEFT edge (+X in 3D / Col 14 in Back view)!
     if (vis.stepId >= 17 && vis.stepId < 20) {
       addInsulatedBatteryLead([
         [mmX(7), mmY(20), -HALF_T - 0.22 + zTraces],
-        [mmX(7) + 1.5, mmY(20) - 0.8, -HALF_T - 0.78 + zTraces],
-        [14.0, mmY(20) - 1.2, -HALF_T - 0.95 + zTraces],
-        [23.5, mmY(19.2), -HALF_T - 1.40 + zTraces],
+        [mmX(7) + 1.6, mmY(20) - 0.7, -HALF_T - 0.50 + zTraces],
+        [13.5, mmY(20) - 1.1, -HALF_T - 0.52 + zTraces],
+        [23.5, mmY(19.2), -HALF_T - 0.68 + zTraces],
       ], [0.94, 0.96, 0.98], 0.75, 1.35);
       addInsulatedBatteryLead([
         [mmX(10), mmY(20), -HALF_T - 0.22 + zTraces],
-        [mmX(10) + 1.5, mmY(20) + 0.6, -HALF_T - 0.78 + zTraces],
-        [14.5, mmY(19.0), -HALF_T - 0.95 + zTraces],
-        [23.5, mmY(17.5), -HALF_T - 1.40 + zTraces],
+        [mmX(10) + 1.6, mmY(20) + 0.6, -HALF_T - 0.50 + zTraces],
+        [14.0, mmY(19.0), -HALF_T - 0.52 + zTraces],
+        [23.5, mmY(17.5), -HALF_T - 0.68 + zTraces],
       ], [0.11, 0.13, 0.17], 0.75, 1.35);
     }
 
@@ -2556,6 +2566,33 @@
           ctx.fillText(chipInserted ? '20U · DIP-8' : (notchScreenRight ? 'NOTCH → RIGHT' : 'NOTCH → LEFT'), pIc.sx, pIc.sy + 8);
         }
       }
+      // Steps 17–19: Label the two intentional ~6 cm flying test/battery pigtails so they're unmistakable in 3D!
+      if (vis.stepId >= 17 && vis.stepId < 20) {
+        const zPig = -HALF_T - 0.68 - worldState.explode * 5.5;
+        [
+          [23.5, mmY(19.2), 'BATT+ (~6cm)', '#f8fafc'],
+          [23.5, mmY(17.5), 'BATT− (~6cm)', '#7dd3fc'],
+        ].forEach(([lx, ly, txt, col]) => {
+          const p = projectPoint(lx, ly, zPig);
+          if (!p.visible) return;
+          ctx.save();
+          ctx.font = '700 8.5px "JetBrains Mono", ui-monospace, monospace';
+          const tw = ctx.measureText(txt).width + 8;
+          const bx = Math.max(4, Math.min(vpW - tw - 4, p.sx - tw - 4));
+          const by = Math.max(24, Math.min(vpH - 20, p.sy - 7));
+          ctx.fillStyle = 'rgba(2, 6, 23, 0.88)';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.0;
+          ctx.fillRect(bx, by, tw, 14);
+          ctx.strokeRect(bx, by, tw, 14);
+          ctx.fillStyle = col;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(txt, bx + tw / 2, by + 7.5);
+          ctx.restore();
+        });
+      }
+
       if (vis.holders && state.powerSource !== 'usb_lipo') {
         const hz = -HALF_T - 1.59 - worldState.explode * 29.0 - 6.10;
         [18.0, -18.0].forEach(cy => {
