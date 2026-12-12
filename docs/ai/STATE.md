@@ -8,7 +8,7 @@
 | Project ID | Perfboard | Components / Wires | Plugin Capabilities | Evidence |
 | :--- | :--- | :--- | :--- | :--- |
 | `attiny85-heart-keychain` | `14×20` (`40×60 mm`, `PY-4cm*6cm`) | 23/21 parts (`12led`/`10led`), 24/23 wires, 21 steps | Live 60 FPS NeoPixel engine, CR2032 ESR voltage-sag lab, Pink Lab, ATtiny85 `.ino` generator | `HOST_TESTED` |
-| `esp32-s3-handheld` | `31×46` (`78.74×116.84 mm`, `C01..C31 / R01..R46`) | 17 parts (`2xaa_safe`/`3xaa_clash`), 26 wires (`W01–W26`), 10 steps | Z-stackup `2×AA` vs `3×AA` collision analyzer, Forbidden-Pin beacons (`0,3,26–37,45,46`), `X/Y/L/R` expansion toggle, Shared FSPI checklist | `NOT_TESTED` |
+| `esp32-s3-handheld` | `31×46` (`78.74×116.84 mm`, `C01..C31 / R01..R46`) | 22 parts/variant (official 44-pin Espressif `J3=C03 / J1=C12`, 5 BOM passives, 8+4 `6×6 mm` switches), 35 wires (`W01–W27`), 11 steps | Z-stackup `2×AA` vs `3×AA` collision analyzer, Forbidden-Pin beacons (`0,3,35–37,45,46`), 3-way synced `X/Y/L/R` expansion toggle, Step 8 `MISO<=3.35V` gate | `NOT_TESTED` |
 
 ## Key Tooling (`tools/`)
 

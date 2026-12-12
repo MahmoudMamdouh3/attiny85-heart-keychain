@@ -73,12 +73,30 @@ def verify_one_project(project_dir: Path) -> tuple[bool, list[str], list[str]]:
         active_wires = [w for w in data["wires"] if _matches_variant(w.get("variant"), var_id)]
 
         occupied: dict[tuple[int, int], tuple[str, str]] = {}
+        pad_step_installed: dict[tuple[int, int], int] = {}
         forbidden_coords: dict[tuple[int, int], str] = {}
 
-        # 2 & 3. Part pin bounds, mounting-hole keep-out, and zero shared holes
+        # 2 & 3. Part pin bounds, mounting-hole keep-out, tactile-switch pitch & zero shared holes
         for part in active_parts:
             part_id = part["id"]
-            for pin in part.get("pins", []):
+            p_step = int(part.get("stepInstalled", 1))
+            pins = part.get("pins", [])
+
+            # Tactile switch physical pitch sanity (real 6x6 mm switches cannot fit 1-hole 2.54 mm span!)
+            if part.get("type") == "tactile-switch" and len(pins) >= 2:
+                body_mm = float((part.get("props") or {}).get("bodyMm", 6.0))
+                if body_mm >= 5.5:
+                    coords_sw = [p["coord"] for p in pins if p.get("coord")]
+                    max_span_mm = max(
+                        math.hypot((a[0] - b[0]) * pitch, (a[1] - b[1]) * pitch)
+                        for i, a in enumerate(coords_sw) for b in coords_sw[i + 1:]
+                    )
+                    if max_span_mm < 4.5:
+                        errors.append(
+                            f"[{v_tag}] Tactile switch {part_id} (body {body_mm} mm) has physically impossible pin span {max_span_mm:.2f} mm (< 4.5 mm)"
+                        )
+
+            for pin in pins:
                 coord = pin.get("coord")
                 if not coord or len(coord) < 2:
                     continue
@@ -97,15 +115,18 @@ def verify_one_project(project_dir: Path) -> tuple[bool, list[str], list[str]]:
                     errors.append(f"[{v_tag}] Pad collision at ({c},{r}): {other_p}.{other_lbl} vs {part_id}.{pin['label']}")
                 else:
                     occupied[(c, r)] = (part_id, pin["label"])
+                    pad_step_installed[(c, r)] = min(pad_step_installed.get((c, r), p_step), p_step)
 
         # Add front-bridge endpoints to valid landing pads
         valid_wire_pads = set(occupied.keys())
         for br in active_bridges:
+            br_step = int(br.get("stepInstalled", 1))
             for end_key in ("from", "to"):
                 ec, er = int(round(br[end_key][0])), int(round(br[end_key][1]))
                 if not (1 <= ec <= cols and 1 <= er <= rows):
                     errors.append(f"[{v_tag}] Front bridge {br['id']} endpoint ({ec},{er}) out of bounds")
                 valid_wire_pads.add((ec, er))
+                pad_step_installed[(ec, er)] = min(pad_step_installed.get((ec, er), br_step), br_step)
 
         # 4 & 5. Wire integrity, net membership, forbidden-pin enforcement & endpoint landing
         for w in active_wires:
@@ -123,7 +144,8 @@ def verify_one_project(project_dir: Path) -> tuple[bool, list[str], list[str]]:
             if total_mm < 0.5:
                 errors.append(f"[{v_tag}] Wire {wid} has degenerate length {total_mm:.2f} mm")
 
-            # Check start/end endpoints land on real pads & stay inside bounds
+            # Check start/end endpoints land on real pads, stay inside bounds & never precede part installation!
+            w_step = int(w.get("stepInstalled", 1))
             for label, pt in (("start", pts[0]), ("end", pts[-1])):
                 ec, er = int(round(pt[0])), int(round(pt[1]))
                 if abs(pt[0] - ec) > 0.01 or abs(pt[1] - er) > 0.01:
@@ -132,15 +154,27 @@ def verify_one_project(project_dir: Path) -> tuple[bool, list[str], list[str]]:
                     errors.append(f"[{v_tag}] Wire {wid} {label} ({ec},{er}) out of bounds")
                 elif (ec, er) not in valid_wire_pads:
                     errors.append(f"[{v_tag}] Wire {wid} {label} ({ec},{er}) floats mid-air (no component pad or bridge post)")
+                elif (ec, er) in pad_step_installed and w_step < pad_step_installed[(ec, er)]:
+                    errors.append(
+                        f"[{v_tag}] Premature wire {wid} (stepInstalled={w_step}) terminates at ({ec},{er}) before its part is installed (step {pad_step_installed[(ec, er)]})"
+                    )
                 if (ec, er) in forbidden_coords:
                     errors.append(f"[{v_tag}] HARD STOP VIOLATION: Wire {wid} {label} lands on forbidden pin {forbidden_coords[(ec, er)]} at ({ec},{er})")
 
-            # Also check intermediate vertices don't land on forbidden pins
-            for pt in pts[1:-1]:
-                if abs(pt[0] - round(pt[0])) < 0.01 and abs(pt[1] - round(pt[1])) < 0.01:
-                    ic, ir = int(round(pt[0])), int(round(pt[1]))
-                    if (ic, ir) in forbidden_coords:
-                        errors.append(f"[{v_tag}] HARD STOP VIOLATION: Wire {wid} passes through forbidden pin {forbidden_coords[(ic, ir)]} at ({ic},{ir})")
+            # Check EVERY wire segment does not pass directly over any forbidden pin or mounting hole!
+            for i in range(len(pts) - 1):
+                ax, ay = float(pts[i][0]), float(pts[i][1])
+                bx, by = float(pts[i + 1][0]), float(pts[i + 1][1])
+                seg_dx, seg_dy = bx - ax, by - ay
+                seg_l2 = seg_dx * seg_dx + seg_dy * seg_dy
+                for (fc, fr), flbl in forbidden_coords.items():
+                    if seg_l2 < 1e-9:
+                        d_holes = math.hypot(fc - ax, fr - ay)
+                    else:
+                        t = max(0.0, min(1.0, ((fc - ax) * seg_dx + (fr - ay) * seg_dy) / seg_l2))
+                        d_holes = math.hypot(fc - (ax + t * seg_dx), fr - (ay + t * seg_dy))
+                    if d_holes < 0.25:
+                        errors.append(f"[{v_tag}] HARD STOP VIOLATION: Wire {wid} passes over forbidden pin {flbl} at ({fc},{fr}) (clearance {d_holes * pitch:.2f} mm)")
 
         notes.append(f"{v_tag}: {len(active_parts)} parts, {len(occupied)} occupied pads, {len(active_wires)} wires, {len(forbidden_coords)} forbidden-pin guards")
 

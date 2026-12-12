@@ -59,7 +59,16 @@
       HWLab.state.layers[netId] = val;
       const cb = document.querySelector(`.net-layer-cb[data-net-id="${netId}"]`);
       if (cb) cb.checked = val;
+      // Keep matching optionalGroup 3D toggle (e.g. "expansion") cleanly in sync!
+      if (Object.prototype.hasOwnProperty.call(HWLab.state.toggles3d, netId)) {
+        HWLab.state.toggles3d[netId] = val;
+        const cb3 = document.querySelector(`.world-layer-toggle[data-layer-id="${netId}"]`);
+        if (cb3) cb3.checked = val;
+      }
     });
+    if (HWLab.state.plugin && typeof HWLab.state.plugin.onStateChanged === 'function') {
+      HWLab.state.plugin.onStateChanged(HWLab.state);
+    }
     if (!skipRender) HWLab.renderBoard();
   }
 
@@ -165,7 +174,16 @@
       cb.checked = Boolean(HWLab.state.layers[net.id]);
       cb.style.accentColor = net.color || '#38bdf8';
       cb.addEventListener('change', (e) => {
-        HWLab.state.layers[net.id] = e.target.checked;
+        const checked = e.target.checked;
+        HWLab.state.layers[net.id] = checked;
+        if (Object.prototype.hasOwnProperty.call(HWLab.state.toggles3d, net.id)) {
+          HWLab.state.toggles3d[net.id] = checked;
+          const cb3 = document.querySelector(`.world-layer-toggle[data-layer-id="${net.id}"]`);
+          if (cb3) cb3.checked = checked;
+        }
+        if (HWLab.state.plugin && typeof HWLab.state.plugin.onStateChanged === 'function') {
+          HWLab.state.plugin.onStateChanged(HWLab.state);
+        }
         HWLab.renderBoard();
       });
 

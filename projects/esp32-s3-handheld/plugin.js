@@ -4,7 +4,8 @@
   // =========================================================================
   // BMO ESP32-S3 HANDHELD PLUGIN
   // Provides interactive Z-Stackup & 2xAA/3xAA Collision Analyzer, Forbidden
-  // Pin & Expansion toggles, Shared FSPI Bus reference, and Bring-Up Checks.
+  // Pin & Expansion toggles (two-way synced with 2D/3D!), Shared FSPI Bus
+  // safety guardrails, and honest bench bring-up / datasheet caveats.
   // =========================================================================
   let mountContainer = null;
   let hostApi = null;
@@ -29,7 +30,7 @@
         <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
           <div>
             <h2 class="text-sm font-bold text-white">Z-Stackup &amp; Enclosure Clearance Lab</h2>
-            <p class="text-[11px] text-slate-400">8.80 × 12.40 × 3.20 cm Shell · Rear XY Split Analysis</p>
+            <p class="text-[11px] text-slate-400">8.80 × 12.40 × 3.20 cm Shell · Stage 2 Rear XY Split</p>
           </div>
           <span class="text-[10.5px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${
             is3xaa
@@ -48,7 +49,7 @@
               <span>2×AA NiMH Bay</span>
               <span class="text-[10px] font-mono text-emerald-300">+0.9 mm Z</span>
             </div>
-            <p class="text-[10.5px] text-slate-400 mt-0.5">5.80×3.20×1.65 cm · Fits Lower Y behind buttons</p>
+            <p class="text-[10.5px] text-slate-400 mt-0.5">5.80×3.20×1.65 cm + 0.5 mm insulator</p>
           </button>
 
           <button type="button" data-bmo-variant="3xaa_clash" class="bmo-var-btn p-2.5 rounded-xl border text-left transition ${
@@ -65,11 +66,11 @@
         ${is3xaa ? `
           <div class="p-3 rounded-xl bg-red-950/40 border border-red-500/60 text-[11px] text-red-200 leading-relaxed">
             <strong class="text-red-300">Proven Mechanical Clash (layout_3xaa_variant.json):</strong>
-            Clear space below DevKitC-1 is <span class="font-mono text-white">4.613 cm</span>, so a <span class="font-mono text-white">4.80 cm</span> 3×AA pack overlaps DevKitC-1 by <span class="font-mono text-red-300 font-bold">0.277 cm in Y</span> and exceeds the 1.74 cm rear cavity by <span class="font-mono text-red-300 font-bold">1.26 cm in Z</span> (needs 4.46 cm vs 3.20 cm shell).
+            Clear space below DevKitC-1 is <span class="font-mono text-white">4.61 cm</span>, so a <span class="font-mono text-white">4.80 cm</span> 3×AA pack overlaps DevKitC-1 by <span class="font-mono text-red-300 font-bold">~2.6 mm in Y</span> and exceeds the 1.74 cm rear cavity by <span class="font-mono text-red-300 font-bold">1.26 cm in Z</span> (needs 4.46 cm vs 3.20 cm shell).
           </div>
         ` : `
           <div class="p-2.5 rounded-xl bg-emerald-950/35 border border-emerald-500/35 text-[11px] text-emerald-100 leading-relaxed">
-            <strong class="text-emerald-300">Clean Rear XY Split:</strong> Upper Y (<span class="font-mono">1.00–7.60 cm</span>) holds DevKitC-1 (<span class="font-mono">1.35 cm</span>, <span class="font-mono text-emerald-300">+0.39 cm</span> clear), MicroSD, &amp; Boost; Lower Y (<span class="font-mono">7.80–11.80 cm</span>) holds 2×AA (<span class="font-mono">1.65 cm</span>, <span class="font-mono text-emerald-300">+0.09 cm</span> clear).
+            <strong class="text-emerald-300">Clean Rear XY Split:</strong> Upper Y (<span class="font-mono">1.00–7.60 cm</span>) holds DevKitC-1 (<span class="font-mono">1.35 cm</span>, <span class="font-mono text-emerald-300">+0.39 cm</span> clear), MicroSD &amp; Boost; Lower Y (<span class="font-mono">7.80–11.80 cm</span>) holds 2×AA + <span class="font-mono">0.5 mm</span> Kapton insulator (<span class="font-mono text-emerald-300">+0.09 cm</span> Z clear).
           </div>
         `}
 
@@ -100,8 +101,8 @@
       <div class="rounded-2xl bg-slate-900/95 border border-slate-800 p-4 shadow-lg space-y-3">
         <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
           <div>
-            <h2 class="text-sm font-bold text-white">Hardware Hard Stops &amp; Expansion</h2>
-            <p class="text-[11px] text-slate-400">Synced with AGENTS.md &amp; firmware/BmoGameboy/src/hal/pin_map.h</p>
+            <h2 class="text-sm font-bold text-white">Hardware Hard Stops &amp; Datasheet Audit</h2>
+            <p class="text-[11px] text-slate-400">Verified vs Espressif J1/J3, pin_map.h &amp; bringup.md</p>
           </div>
           <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/40">${HWLab.escapeHtml(project.meta.evidenceLevel || 'NOT_TESTED')}</span>
         </div>
@@ -111,7 +112,7 @@
             <input id="bmoChkForbidden" type="checkbox" ${showForbidden ? 'checked' : ''} class="accent-red-500 w-3.5 h-3.5 cursor-pointer" />
             <span class="text-xs font-semibold text-red-300 leading-tight">
               Forbidden Pin Beacons
-              <span class="block text-[10px] font-mono text-slate-400">GPIO 0, 3, 26–37, 45, 46</span>
+              <span class="block text-[10px] font-mono text-slate-400">GPIO 0, 3, 35–37, 45, 46</span>
             </span>
           </label>
 
@@ -126,26 +127,28 @@
 
         <!-- Shared FSPI Bus & Safety Verification Table -->
         <div class="space-y-1.5">
-          <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Shared FSPI Bus (SpiArbiter::ScopedLock Required)</div>
+          <div class="text-[10px] font-mono uppercase tracking-wider text-slate-400 font-semibold">Shared FSPI Bus (All Pins on DevKit J1 · C12!)</div>
           <div class="grid grid-cols-2 gap-1.5 font-mono text-[10.5px]">
             <div class="p-2 rounded-lg bg-slate-950/85 border border-slate-800">
-              <div class="text-amber-300 font-bold">ST7789 2.4" TFT (80 MHz)</div>
+              <div class="text-amber-300 font-bold">ST7789 2.4" (40/80 MHz)</div>
               <div class="text-slate-300 mt-0.5">SCK=12 · MOSI=11 · CS=10</div>
-              <div class="text-slate-400">DC=8 · RST=9 · 10kΩ PU on CS</div>
+              <div class="text-slate-400">DC=8 · RST=9 · BLK=3V3</div>
+              <div class="text-[9.5px] text-amber-300/90 mt-0.5">Datasheet max 62.5 MHz</div>
             </div>
             <div class="p-2 rounded-lg bg-slate-950/85 border border-slate-800">
-              <div class="text-purple-300 font-bold">MicroSD Breakout (3.3V)</div>
-              <div class="text-slate-300 mt-0.5">SCK=12 · MOSI=11 · MISO=15</div>
-              <div class="text-red-300">CS=13 · Check MISO &lt;= 3.30V!</div>
+              <div class="text-purple-300 font-bold">MicroSD (Type A/B)</div>
+              <div class="text-slate-300 mt-0.5">SCK=12 · MOSI=11 · CS=13</div>
+              <div class="text-red-300">MISO=15: TEST &lt;= 3.35V!</div>
+              <div class="text-[9.5px] text-slate-400 mt-0.5">Type A→3V3 · Type B→5V</div>
             </div>
           </div>
         </div>
 
         <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] text-slate-300 space-y-1">
-          <div class="font-mono text-[10px] uppercase tracking-wider text-teal-300 font-bold">Firmware Build &amp; Bring-Up Guardrails</div>
-          <div>• <code class="font-mono text-slate-100">FlashMode=qio, FlashSize=16M, PSRAM=opi</code> (never <code class="font-mono text-red-300">FlashMode=opi</code>)</div>
-          <div>• <code class="font-mono text-slate-100">FEATURE_BATTERY_MONITOR=0</code> &amp; <code class="font-mono text-slate-100">FEATURE_AUDIO=0</code> until Stage 2 hardware</div>
-          <div>• Run <code class="font-mono text-teal-300">firmware/bringup/bringup.ino</code> first to log <code class="font-mono text-emerald-300">HARDWARE_TESTED</code> evidence</div>
+          <div class="font-mono text-[10px] uppercase tracking-wider text-teal-300 font-bold">Critical Bench Guardrails</div>
+          <div>• <strong class="text-amber-200">Caliper Check:</strong> Official DevKitC-1 = <code class="font-mono text-white">22.86 mm</code> (9 holes); wide clones = <code class="font-mono text-white">25.40 mm</code> (10 holes)</div>
+          <div>• <strong class="text-slate-100">Flash Profile:</strong> <code class="font-mono text-slate-100">FlashMode=qio, 16M, PSRAM=opi</code> — run <code class="font-mono text-teal-300">esptool flash-id</code> first!</div>
+          <div>• <strong class="text-red-300">USB vs Battery:</strong> ALWAYS flip <code class="font-mono text-white">SW1 OFF</code> + remove 1 AA cell before plugging in USB-C!</div>
         </div>
       </div>
     `;
@@ -169,13 +172,7 @@
     const cbExp = mountContainer.querySelector('#bmoChkExpansion');
     if (cbExp) {
       cbExp.addEventListener('change', (e) => {
-        state.toggles3d.expansion = e.target.checked;
-        state.layers.expansion = e.target.checked;
-        const topCb = document.querySelector('.world-layer-toggle[data-layer-id="expansion"]');
-        if (topCb) topCb.checked = e.target.checked;
-        const netCb = document.querySelector('.net-layer-cb[data-net-id="expansion"]');
-        if (netCb) netCb.checked = e.target.checked;
-        hostApi.renderBoard();
+        hostApi.setNetLayerStates({ expansion: e.target.checked }, false);
       });
     }
   }
@@ -191,6 +188,9 @@
       hostApi = null;
     },
     onVariantChanged() {
+      renderPanel();
+    },
+    onStateChanged() {
       renderPanel();
     },
   });

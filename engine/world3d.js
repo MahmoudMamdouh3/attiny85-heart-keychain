@@ -1955,8 +1955,18 @@
         cb.dataset.layerId = t.id;
         cb.checked = Boolean(HWLab.state.toggles3d[t.id]);
         cb.addEventListener('change', (e) => {
-          HWLab.state.toggles3d[t.id] = e.target.checked;
+          const checked = e.target.checked;
+          HWLab.state.toggles3d[t.id] = checked;
           worldState.autoHidLayers[t.id] = false;
+          // If a matching wire net exists (e.g. optionalGroup "expansion"), keep it synced!
+          if (Object.prototype.hasOwnProperty.call(HWLab.state.layers, t.id)) {
+            HWLab.state.layers[t.id] = checked;
+            const netCb = document.querySelector(`.net-layer-cb[data-net-id="${t.id}"]`);
+            if (netCb) netCb.checked = checked;
+          }
+          if (HWLab.state.plugin && typeof HWLab.state.plugin.onStateChanged === 'function') {
+            HWLab.state.plugin.onStateChanged(HWLab.state);
+          }
           worldState.sceneDirty = true;
           HWLab.renderBoard();
         });
@@ -2162,10 +2172,19 @@
     if (btnReset) {
       btnReset.addEventListener('click', () => {
         if (!HWLab.state.project) return;
-        // Restore project defaults for all 3D toggles
+        // Restore project defaults for all 3D toggles (and synced optionalGroup wire nets!)
         (HWLab.state.project.layerToggles3d || []).forEach((t) => {
-          HWLab.state.toggles3d[t.id] = t.default !== false;
+          const defVal = t.default !== false;
+          HWLab.state.toggles3d[t.id] = defVal;
+          if (Object.prototype.hasOwnProperty.call(HWLab.state.layers, t.id)) {
+            HWLab.state.layers[t.id] = defVal;
+            const netCb = document.querySelector(`.net-layer-cb[data-net-id="${t.id}"]`);
+            if (netCb) netCb.checked = defVal;
+          }
         });
+        if (HWLab.state.plugin && typeof HWLab.state.plugin.onStateChanged === 'function') {
+          HWLab.state.plugin.onStateChanged(HWLab.state);
+        }
         worldState.ghostPcb = false;
         if (ghostCb) ghostCb.checked = false;
         worldState.autoSpin = false;

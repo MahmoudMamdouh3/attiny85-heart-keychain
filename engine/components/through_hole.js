@@ -37,6 +37,38 @@
       const accent = props.accentColor || '#c084fc';
       const isOptional = part.optionalGroup === 'expansion';
 
+      if (props.rightAngle) {
+        // Right-angle edge-actuated 6x6 mm tactile switch (e.g. Omron B3F-3100 shoulder L/R)
+        const bh = 4.6 * pxMm;
+        pts.forEach((pt) => {
+          el('line', { x1: pt.x, y1: cy, x2: pt.x, y2: pt.y, stroke: '#94a3b8', 'stroke-width': Math.max(1.8, pxMm * 0.25) }, grp);
+          el('circle', { cx: pt.x, cy: pt.y, r: Math.max(2.2, pxMm * 0.36), fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 0.8 }, grp);
+        });
+        // Actuator plunger protruding UP off the top board edge
+        const actW = bw * 0.44;
+        const actH = 2.8 * pxMm;
+        el('rect', {
+          x: cx - actW / 2, y: cy - bh / 2 - actH, width: actW, height: actH + 2, rx: 2,
+          fill: accent, stroke: '#0f172a', 'stroke-width': 1.1,
+        }, grp);
+        el('rect', {
+          x: cx - bw / 2, y: cy - bh / 2, width: bw, height: bh, rx: 2.2,
+          fill: 'url(#silverMetal)', stroke: isOptional ? '#fb923c' : '#475569',
+          'stroke-width': isOptional ? 1.5 : 1.2,
+          'stroke-dasharray': isOptional ? '3 2' : '',
+        }, grp);
+        if (props.capLabel) {
+          const fs = Math.max(6.2, Math.min(8.5, bw * 0.20));
+          const t = el('text', {
+            x: cx, y: cy + fs * 0.36, 'text-anchor': 'middle',
+            fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': fs, 'font-weight': 800,
+          }, grp);
+          t.textContent = props.capLabel;
+        }
+        bindPartEvents(grp, part, Boolean(props.clickAction));
+        return;
+      }
+
       pts.forEach((pt) => {
         el('line', { x1: cx, y1: cy, x2: pt.x, y2: pt.y, stroke: '#94a3b8', 'stroke-width': Math.max(1.8, pxMm * 0.25), 'stroke-linecap': 'round' }, grp);
         el('circle', { cx: pt.x, cy: pt.y, r: Math.max(2.2, pxMm * 0.36), fill: '#cbd5e1', stroke: '#475569', 'stroke-width': 0.8 }, grp);
@@ -96,6 +128,24 @@
       const totalH = props.totalH || 5.5;
       const plungerD = Math.min(bodyW * 0.58, props.plungerD || 3.5);
       const accentRgb = HWLab.hexToRgb01(props.accentColor || '#c084fc');
+
+      if (props.rightAngle) {
+        // Right-angle edge-actuated shoulder switch (Omron B3F-3100 style, plunger pointing +Y)
+        const bodyD = 4.2;
+        const bodyH = 6.2;
+        pins.forEach((p) => {
+          const px = mmX(board, p.coord[0]);
+          const py = mmY(board, p.coord[1]);
+          addCylinder(px, py, -dir * (halfT + 0.25), px, py, bz + dir * 0.8, 0.26, 0.26, 6, METAL_TIN, { metal: 0.90 });
+          addSolderFillet(px, py, -dir * halfT, -dir, 0.74, 0.68, p.coord);
+        });
+        addBox(cx, cy, bz + dir * (bodyH / 2), bodyW, bodyD, bodyH, [0.11, 0.13, 0.17]);
+        addBox(cx, cy + bodyD / 2 + 0.2, bz + dir * (bodyH / 2), bodyW + 0.2, 0.45, bodyH + 0.1, METAL_STEEL, { metal: 0.88 });
+        // Side-actuated plunger protruding toward +Y (top edge of handheld)
+        addCylinder(cx, cy + bodyD / 2, bz + dir * (bodyH * 0.52), cx, cy + bodyD / 2 + 2.8, bz + dir * (bodyH * 0.52), 1.55, 1.45, 14, accentRgb);
+        registerHit(cx, cy, bz + dir * (bodyH * 0.5), Math.max(4.0, bodyW * 0.72), part, props.clickAction || 'comp');
+        return;
+      }
 
       pins.forEach((p) => {
         const px = mmX(board, p.coord[0]);
@@ -559,17 +609,19 @@
       const p2 = holePos2D(board, pins[1].coord[0], pins[1].coord[1], viewMode);
       const cx = (p1.x + p2.x) / 2;
       const cy = (p1.y + p2.y) / 2;
+      const horiz = Math.abs(p2.x - p1.x) > Math.abs(p2.y - p1.y);
       const grp = el('g', { class: 'svg-interactive hw-part-group', 'data-part-id': part.id, opacity: isXray ? 0.44 : 0.96, filter: isXray ? '' : 'url(#compShadow)' }, g);
 
       el('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, grp);
-      const cw = 2.5 * pxMm;
-      const ch = 4.8 * pxMm;
+      const cw = (horiz ? 4.8 : 2.5) * pxMm;
+      const ch = (horiz ? 2.5 : 4.8) * pxMm;
       el('rect', { x: cx - cw / 2, y: cy - ch / 2, width: cw, height: ch, rx: 11, fill: '#d97706', stroke: '#92400e', 'stroke-width': 1.1 }, grp);
-      const t = el('text', {
-        x: cx, y: cy + 3, 'text-anchor': 'middle',
-        transform: `rotate(-90 ${cx} ${cy})`,
-        fill: '#fef3c7', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.4, 'font-weight': 700,
-      }, grp);
+      const tAttrs = {
+        x: cx, y: cy + (horiz ? 2.5 : 3), 'text-anchor': 'middle',
+        fill: '#fef3c7', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.0, 'font-weight': 700,
+      };
+      if (!horiz) tAttrs.transform = `rotate(-90 ${cx} ${cy})`;
+      const t = el('text', tAttrs, grp);
       t.textContent = part.props?.codeLabel || '104 ↑';
       bindPartEvents(grp, part);
     },
@@ -583,6 +635,7 @@
       const x1 = mmX(board, pins[0].coord[0]), y1 = mmY(board, pins[0].coord[1]);
       const x2 = mmX(board, pins[1].coord[0]), y2 = mmY(board, pins[1].coord[1]);
       const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+      const horiz = Math.abs(x2 - x1) > Math.abs(y2 - y1);
 
       pins.forEach((pin) => {
         const px = mmX(board, pin.coord[0]), py = mmY(board, pin.coord[1]);
@@ -591,7 +644,7 @@
         addSolderFillet(px, py, dir * halfT, dir, 0.72, 0.60, pin.coord);
       });
 
-      addSphere(cx, cy, bz + dir * 3.10, 1.25, 2.40, 2.40, 10, 18, [0.87, 0.53, 0.09]);
+      addSphere(cx, cy, bz + dir * 3.10, horiz ? 2.40 : 1.25, horiz ? 1.25 : 2.40, 2.40, 10, 18, [0.87, 0.53, 0.09]);
       registerHit(cx, cy, bz + dir * 3.10, 3.1, part, 'comp');
     },
   });
@@ -673,26 +726,41 @@
       const rEnd = 1.15;
       const rMid = 1.04;
 
-      addBentLead(cx, cy + hl - 0.25, zR, x1, y1, -dir * (halfT + 0.20), 0.275, METAL_TIN);
-      addBentLead(cx, cy - hl + 0.25, zR, x2, y2, -dir * (halfT + 0.20), 0.275, METAL_TIN);
+      // Support arbitrary orientation (vertical OR horizontal axial mounting)
+      const axisLen = Math.hypot(x1 - x2, y1 - y2) || 1;
+      const ux = (x1 - x2) / axisLen;
+      const uy = (y1 - y2) / axisLen;
+      const ptAt = (s) => [cx + ux * s, cy + uy * s];
+
+      const [lx1, ly1] = ptAt(hl - 0.25);
+      const [lx2, ly2] = ptAt(-(hl - 0.25));
+      addBentLead(lx1, ly1, zR, x1, y1, -dir * (halfT + 0.20), 0.275, METAL_TIN);
+      addBentLead(lx2, ly2, zR, x2, y2, -dir * (halfT + 0.20), 0.275, METAL_TIN);
       addSolderFillet(x1, y1, -dir * halfT, -dir, 0.66, 0.45, null);
       addSolderFillet(x2, y2, -dir * halfT, -dir, 0.66, 0.45, null);
       addSolderFillet(x1, y1, dir * halfT, dir, 0.72, 0.60, pins[0].coord);
       addSolderFillet(x2, y2, dir * halfT, dir, 0.60, 0.36, pins[1].coord);
-      if (part.side === 'back') addPassiveObstacle({ cx, cz: zR, y0: cy - hl, y1: cy + hl, r: rEnd });
+      if (part.side === 'back' && Math.abs(uy) > 0.7) {
+        addPassiveObstacle({ cx, cz: zR, y0: cy - hl, y1: cy + hl, r: rEnd });
+      }
 
-      addCylinder(cx, cy - hl, zR, cx, cy - hl + 1.05, zR, rEnd, rEnd, 18, rBody);
-      addCylinder(cx, cy - hl + 1.05, zR, cx, cy - hl + 1.55, zR, rEnd, rMid, 18, rBody, { cap0: false, cap1: false });
-      addCylinder(cx, cy - hl + 1.55, zR, cx, cy + hl - 1.55, zR, rMid, rMid, 18, rBody, { cap0: false, cap1: false });
-      addCylinder(cx, cy + hl - 1.55, zR, cx, cy + hl - 1.05, zR, rMid, rEnd, 18, rBody, { cap0: false, cap1: false });
-      addCylinder(cx, cy + hl - 1.05, zR, cx, cy + hl, zR, rEnd, rEnd, 18, rBody);
+      const segCyl = (s0, s1, ra, rb, col, opts = {}) => {
+        const [ax, ay] = ptAt(s0);
+        const [bx, by] = ptAt(s1);
+        addCylinder(ax, ay, zR, bx, by, zR, ra, rb, 18, col, opts);
+      };
+      segCyl(-hl, -hl + 1.05, rEnd, rEnd, rBody);
+      segCyl(-hl + 1.05, -hl + 1.55, rEnd, rMid, rBody, { cap0: false, cap1: false });
+      segCyl(-hl + 1.55, hl - 1.55, rMid, rMid, rBody, { cap0: false, cap1: false });
+      segCyl(hl - 1.55, hl - 1.05, rMid, rEnd, rBody, { cap0: false, cap1: false });
+      segCyl(hl - 1.05, hl, rEnd, rEnd, rBody);
 
       const bandCols = (props.bandColors || ['#f97316', '#f97316', '#0f172a', '#0f172a', '#78350f']).map(HWLab.hexToRgb01);
-      const bandYs = [2.15, 1.15, 0.15, -0.85, -2.05];
+      const bandDs = [2.15, 1.15, 0.15, -0.85, -2.05];
       bandCols.forEach((col, i) => {
-        const dy = bandYs[i] !== undefined ? bandYs[i] : 0;
+        const d = bandDs[i] !== undefined ? bandDs[i] : 0;
         const rb = (i === 0 || i === bandCols.length - 1 ? rEnd : rMid) + 0.04;
-        addCylinder(cx, cy + dy - 0.28, zR, cx, cy + dy + 0.28, zR, rb, rb, 18, col, { cap0: false, cap1: false });
+        segCyl(d - 0.28, d + 0.28, rb, rb, col, { cap0: false, cap1: false });
       });
 
       registerHit(cx, cy, zR, 3.6, part, 'comp');
@@ -835,30 +903,37 @@
       const props = part.props || {};
       const dir = part.side === 'back' ? -1 : 1;
       const bz = dir * halfT + explodeOffset(part);
-      const x = mmX(board, pins[0].coord[0]);
+      const xP = mmX(board, pins[0].coord[0]);
+      const xN = mmX(board, pins[1].coord[0]);
       const yP = mmY(board, pins[0].coord[1]);
       const yN = mmY(board, pins[1].coord[1]);
+      const cx = (xP + xN) / 2;
       const rCap = (props.diameterMm || 6.0) / 2;
       const len = props.lengthMm || 11.0;
       const foldedUp = props.foldStep ? (stepId >= props.foldStep) : Boolean(props.foldedUp);
       const capBlk = [0.09, 0.10, 0.13];
 
-      addSolderFillet(x, yP, -dir * halfT, -dir, 0.68, 0.46, null);
-      addSolderFillet(x, yN, -dir * halfT, -dir, 0.68, 0.46, null);
-      addSolderFillet(x, yP, dir * halfT, dir, 0.72, 0.60, pins[0].coord);
-      addSolderFillet(x, yN, dir * halfT, dir, 0.72, 0.60, pins[1].coord);
+      addSolderFillet(xP, yP, -dir * halfT, -dir, 0.68, 0.46, null);
+      addSolderFillet(xN, yN, -dir * halfT, -dir, 0.68, 0.46, null);
+      addSolderFillet(xP, yP, dir * halfT, dir, 0.72, 0.60, pins[0].coord);
+      addSolderFillet(xN, yN, dir * halfT, dir, 0.72, 0.60, pins[1].coord);
 
       if (!foldedUp) {
         const cy = (yP + yN) / 2;
         const zBase = bz + dir * 2.00;
         const zTop = zBase + dir * len;
-        addCylinder(x, yP, -dir * (halfT + 0.20), x, yP, zBase + dir * 0.30, 0.25, 0.25, 10, METAL_TIN, { metal: 0.90 });
-        addCylinder(x, yN, -dir * (halfT + 0.20), x, yN, zBase + dir * 0.30, 0.25, 0.25, 10, METAL_TIN, { metal: 0.90 });
-        addCylinder(x, cy, zBase, x, cy, zTop - dir * 0.30, rCap, rCap, 24, capBlk, { metal: 0.20 });
-        addCylinder(x, cy, zTop - dir * 0.30, x, cy, zTop, rCap - 0.10, rCap - 0.25, 24, [0.84, 0.88, 0.92], { metal: 0.94 });
-        addBox(x, cy - rCap + 0.15, (zBase + zTop) / 2, 1.85, 0.45, len - 1.2, [0.80, 0.85, 0.90]);
-        registerHit(x, cy, (zBase + zTop) / 2, 4.8, part, 'comp');
+        addCylinder(xP, yP, -dir * (halfT + 0.20), xP, yP, zBase + dir * 0.30, 0.25, 0.25, 10, METAL_TIN, { metal: 0.90 });
+        addCylinder(xN, yN, -dir * (halfT + 0.20), xN, yN, zBase + dir * 0.30, 0.25, 0.25, 10, METAL_TIN, { metal: 0.90 });
+        addCylinder(cx, cy, zBase, cx, cy, zTop - dir * 0.30, rCap, rCap, 24, capBlk, { metal: 0.20 });
+        addCylinder(cx, cy, zTop - dir * 0.30, cx, cy, zTop, rCap - 0.10, rCap - 0.25, 24, [0.84, 0.88, 0.92], { metal: 0.94 });
+        // Negative polarity stripe on cathode (pin[1]) side
+        const dNeg = Math.hypot(xN - cx, yN - cy) || 1;
+        const sxN = cx + ((xN - cx) / dNeg) * (rCap - 0.15);
+        const syN = cy + ((yN - cy) / dNeg) * (rCap - 0.15);
+        addBox(sxN, syN, (zBase + zTop) / 2, Math.abs(xN - cx) > 0.2 ? 0.45 : 1.55, Math.abs(xN - cx) > 0.2 ? 1.55 : 0.45, len - 1.2, [0.80, 0.85, 0.90]);
+        registerHit(cx, cy, (zBase + zTop) / 2, Math.max(3.6, rCap + 1.8), part, 'comp');
       } else {
+        const x = xP;
         const zC = bz + dir * (rCap + 0.95);
         const yBotCan = yP + 1.35;
         const yTopCan = yBotCan + len;
