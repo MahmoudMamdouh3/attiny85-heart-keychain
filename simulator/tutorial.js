@@ -15,13 +15,15 @@
     slate:   '#94a3b8',
   };
 
-  function pinItem(col, row, tag, color = 'cyan') {
-    return {
+  function pinItem(col, row, tag, color = 'cyan', face = null) {
+    const item = {
       coord: [col, row],
       tag: tag || '',
       label: `${Sim.fmtCoord(col, row)}${tag ? ' ' + tag : ''}`,
       color,
     };
+    if (face) item.face = face;
+    return item;
   }
 
   function fmtDual(col, row) {
@@ -68,7 +70,7 @@
         holes: [],
         instr: `<p>Hold one of your <code>14×20</code> green <code>4×6 cm</code> FR-4 perfboards (<code>PY-4cm*6cm 22402A-18</code>) <strong>vertically (portrait)</strong> with the keychain coil &amp; split-ring at the <strong>TOP-LEFT corner (<code>01A</code>)</strong>.</p>
 <p>This side facing you is the <strong>Front (Clean Showcase Face)</strong>: columns read left-to-right <code>01 → 14</code>, and rows read top-to-bottom <code>A → T</code> along both left and right edges.</p>
-<p><strong>Factory Silkscreen Quirk:</strong> On this board's Front Face, <strong>Column <code>06</code> is factory-misprinted upside-down as <code>90</code></strong> (right between <code>05</code> and <code>07</code> — right where ATtiny85 Pin 1/8 and PWR OFF sit!). Count <code>05 → 06 ("90") → 07</code> carefully.</p>
+<p><strong>Factory Silkscreen Quirk:</strong> On your physical green PCB's Front Face, <strong>Column <code>06</code> is factory-misprinted upside-down as <code>90</code></strong> (right between <code>05</code> and <code>07</code> — right where ATtiny85 Pin 1/8 and PWR OFF sit! The simulator renders it upright as <code>06</code> on screen for readability). Count <code>05 → 06 ("90") → 07</code> carefully.</p>
 <p><strong>First-Time Soldering Setup:</strong> Place your <code>RELIFE 936</code> in the weighted <code>128×85×110 mm</code> iron stand, dampen both sponges (<code>35×50 mm</code> in stand + <code>55×55 mm</code> on bench — damp, not dripping), set iron to <strong><code>320–335 °C</code></strong> for <code>60/40 0.8 mm</code> leaded solder, and tin the tip shiny silver.</p>`,
         tip: 'Rule for every shiny joint (~2s): touch iron to BOTH pad + leg (1s), feed 60/40 solder into the junction, pull solder away first, then iron, hold still 1s. Use the optional 20-minute confidence ramp below on a spare 3×7 / 2×8 cm board (or click Skip Warm-Up to jump straight into the build).',
         expect: 'Board held portrait, keychain coil at TOP-LEFT, columns 01→14 (noting Col 06 printed as "90"), rows A→T down both sides, all 280 pads clean and empty.',
@@ -91,10 +93,10 @@
   <li>The keychain coil is now at the <strong>TOP-RIGHT corner</strong>.</li>
   <li>The factory text <code>PY-4cm*6cm 2.54MM 22402A-18 dx</code> runs down the <strong>RIGHT edge</strong>.</li>
   <li>Columns are mirrored left-to-right: <code>14 → 01</code> (<strong>printed 180° upside-down</strong> along the top &amp; bottom edges; Col <code>01</code> is next to the keychain at TOP-RIGHT).</li>
-  <li><strong>CRITICAL FACTORY SILKSCREEN NOTE:</strong> On this board's Back Face, the left-edge row letters are <strong>rotated 90° sideways AND run upside-down (<code>T</code> at top → <code>A</code> at bottom)</strong>! The simulator shows <strong>BOTH</strong>: yellow <code>PRT</code> (printed on your green board) and cyan <code>REF</code> (matching Front rows <code>A → T</code>). Every Back step below lists both!</li>
+  <li><strong>CRITICAL FACTORY SILKSCREEN NOTE:</strong> On your physical board's Back Face, columns <code>14→01</code> are printed upside-down and left-edge row letters are <strong>rotated 90° sideways AND run upside-down (<code>T</code> at top → <code>A</code> at bottom)</strong>! The simulator renders text upright on screen for clarity and shows <strong>BOTH</strong>: yellow <code>PRT</code> (matching your board's letter order <code>T→A</code>) and cyan <code>REF</code> (matching Front rows <code>A→T</code>). Every Back step below lists both!</li>
 </ul>`,
         tip: 'Never flip the board vertically! Always verify: Keychain coil = TOP-RIGHT, "PY-4cm*6cm" = RIGHT edge, Col 14 = LEFT, Col 01 = RIGHT. Always double-check the yellow "Back print" coordinate before inserting or soldering!',
-        expect: 'Keychain coil at TOP-RIGHT, "PY-4cm*6cm" on the RIGHT edge, columns 14→01 left-to-right (upside-down print), and sideways printed Back row "T" at top matching the simulator.',
+        expect: 'Keychain coil at TOP-RIGHT, "PY-4cm*6cm" on the RIGHT edge, physical columns 14→01 (upside-down print), and Back row "T" at top → "A" at bottom matching the yellow PRT column.',
         checkItems: [
           'Board flipped horizontally: keychain coil is at TOP-RIGHT',
           'Factory text "PY-4cm*6cm 2.54MM 22402A-18 dx" is on the RIGHT edge',
@@ -251,7 +253,7 @@
         holes: [
           pinItem(7, 8, 'P2→07H', 'purple'), pinItem(8, 8, 'P3→08H', 'sky'), pinItem(9, 8, 'P4→09H', 'sky'),
           pinItem(7, 9, 'P2', 'purple'), pinItem(8, 9, 'P3', 'sky'), pinItem(9, 9, 'P4', 'sky'),
-          pinItem(6, 9, 'P1', 'slate'), pinItem(6, 12, 'P8↔05L', 'red'), pinItem(9, 12, 'P5↔10L', 'amber'),
+          pinItem(6, 9, 'P1', 'slate'), pinItem(7, 12, 'P7', 'slate'), pinItem(8, 12, 'P6', 'slate'), pinItem(6, 12, 'P8↔05L', 'red'), pinItem(9, 12, 'P5↔10L', 'amber'),
           pinItem(5, 10, 'C1', 'sky'), pinItem(5, 12, 'C1', 'red'),
           pinItem(10, 9, 'R1', 'amber'), pinItem(10, 12, 'R1', 'amber'),
           pinItem(2, 14, 'D1', 'red'), pinItem(2, 17, 'D1', 'purple'),
@@ -308,7 +310,7 @@
         stage: 'front-controls',
         tools: 'DT9205A Multimeter · RELIFE 936 + 60/40 · Model 170 Flush Cutters · Safety Glasses',
         holes: [
-          pinItem(6, 19, 'OFF(NC)', 'slate'),
+          pinItem(6, 19, 'OFF(NC)', 'cyan'),
           pinItem(7, 19, 'COM', 'purple'),
           pinItem(8, 19, 'ON(+V)', 'purple'),
         ],
@@ -320,7 +322,7 @@
 </ul>
 <p>Seat the metal shell flat and level along Row S, flip to Back, tack center pin <code>07S</code> first, verify it's straight from the Front, then solder <code>06S</code> &amp; <code>08S</code> and trim flush.</p>`,
         tip: 'Verify on DT9205A continuity: slid LEFT (toward 06S) → 07S↔08S is OPEN (PWR OFF). Slid RIGHT (toward 08S) → 07S↔08S BEEPS (PWR ON).',
-        expect: 'Slide switch sits straight and centered along Row S between MODE and COLOR buttons; clicks crisply left/right.',
+        expect: 'Slide switch sits straight and centered along Row S (to the right of MODE; COLOR button mounts symmetrically on the right in Step 11) and clicks crisply left/right.',
         checkItems: [
           'Switch seated flat and level at 06S, 07S, 08S on Front Face',
           'All 3 pins soldered cleanly on Back and trimmed flush',
@@ -453,7 +455,7 @@
         ],
         instr: `<p>Wire the <strong>Outer GND (0V) Bus</strong> in <strong>30 AWG Black</strong> <span class="text-sky-300 font-semibold">(4-color spool kit: use BLUE for ALL GND wires!)</span>:</p>
 <ul class="list-disc ml-4 space-y-0.5">
-  <li><strong>Bottom Ground Tie:</strong> <code>BATT−</code> ${fmtDual(10, 20)} → 1-hole jump to <code>COLOR GND</code> ${fmtDual(11, 20)} / ${fmtDual(14, 20)} → <code>470µF (−)</code> ${fmtDual(14, 16)} → <code>LED 0 GND</code> ${fmtDual(8, 17)}</li>
+  <li><strong>Bottom Ground Tie:</strong> <code>470µF (−)</code> ${fmtDual(14, 16)} → <code>COLOR GND</code> ${fmtDual(14, 20)} / ${fmtDual(11, 20)} → 1-hole jump to <code>BATT−</code> ${fmtDual(10, 20)} → <code>LED 0 GND</code> ${fmtDual(8, 17)}</li>
   <li><strong>MODE GND Tie:</strong> <code>MODE GND</code> ${fmtDual(4, 20)} → route via Col <code>05</code> (around <code>04R</code>!) → <code>LED 1 GND</code> ${fmtDual(led1Gnd[0], led1Gnd[1])}</li>
   <li><strong>ATtiny85 Pin 4 + Decoupling (Via Open Breakout Post <code>09H</code>!):</strong> Solder to your Step 8 breakout post ${fmtDual(9, 8)} (Front-bridged to Pin 4 <code>09I</code>), route neatly <strong>above Row H (along Row G / Back Row N)</strong> clearing <code>07H/08H</code> → <code>0.1µF</code> ${fmtDual(5, 10)} → outer GND bus, then <strong>trim the <code>09H</code> Back post dead-flush (&lt;0.8 mm)</strong> so it sits flat under Step 19 Kapton!</li>
   <li><strong>Outer Heart GND Ring (<code>Front[Back print]</code>):</strong><br><span class="font-mono text-[10px] text-sky-300 break-words">${ledGndList}</span></li>
@@ -461,7 +463,7 @@
         tip: 'Note for 4-color spool builders: Blue = GND throughout this build! (In Step 16 we use Green for both MODE & COLOR buttons so Blue NEVER clashes with GND.) Keep 09H → 05J routed cleanly above 07H/08H!',
         expect: '10T (BATT−), both buttons GND (04T, 11T, 14T), 470µF− (14P), 0.1µF (05J), ATtiny Pin 4 breakout (09H / Front 09I), and all LED GND pins beep together.',
         checkItems: [
-          'BATT− (10T / Back 10A) → 11T → 14T → 470µF− (14P) → LED 0 GND (08Q) linked in Black (4-col: Blue)',
+          '470µF− (14P) → 14T → 11T → BATT− (10T / Back 10A) → LED 0 GND (08Q) linked in Black (4-col: Blue)',
           `MODE GND (04T / Back 04A) routed via Col 05 (clearing 04R) to LED 1 GND (${Sim.fmtCoord(...led1Gnd)} / Back ${Sim.fmtBackCoord(...led1Gnd)})`,
           'DIP-8 Pin 4 breakout post 09H (Back 09M) routed above Row H to 0.1µF (05J) & outer GND ring, then 09H post trimmed dead-flush (<0.8 mm)',
           `All ${n} LED GND pins connected around outer ring & verified with DT9205A`,
@@ -514,12 +516,12 @@
         stage: 'back-full',
         tools: 'DT9205A Multimeter (read live; Auto Power Off ~15 min) · TE-801 Magnifier · Arduino Uno R3 (5.0V safe bench power) · Rework Kit if needed',
         holes: [
-          pinItem(2, 14, 'VCC(K)', 'red'),
-          pinItem(10, 20, 'BATT−', 'sky'),
-          pinItem(7, 20, 'BATT+', 'purple'),
-          pinItem(2, 17, 'SW→D1', 'purple'),
-          pinItem(6, 12, 'Front P8', 'red'),
-          pinItem(9, 9, 'Front P4', 'sky'),
+          pinItem(2, 14, 'VCC(K)', 'red', 'back'),
+          pinItem(10, 20, 'BATT−', 'sky', 'back'),
+          pinItem(7, 20, 'BATT+', 'purple', 'back'),
+          pinItem(2, 17, 'SW→D1', 'purple', 'back'),
+          pinItem(6, 12, 'Front P8', 'red', 'front'),
+          pinItem(9, 9, 'Front P4', 'sky', 'front'),
         ],
         instr: `<p><strong>DO NOT skip this step!</strong> With the DIP-8 socket still empty and NO power attached, run all 4 checks on your <code>DT9205A</code> (remember: <code>DT9205A</code> auto-powers off after ~15 min — read the LCD live while holding probes!):</p>
 <ol class="list-decimal ml-4 space-y-1">
@@ -763,6 +765,16 @@
     return item.label || fCoord;
   }
 
+  function filterItemsForFace(step, items, viewingBack, showAll) {
+    if (showAll) return items;
+    return items.filter(it => {
+      if (it.face) return (it.face === 'back') === viewingBack;
+      if (step.side === 'back') return viewingBack;
+      if (step.id === 8 || (step.id === 12 && tutState.focusedLedIdx === null)) return !viewingBack;
+      return true;
+    });
+  }
+
   function renderStepHighlights(step) {
     const gTut = document.getElementById('layerTutorialHighlights');
     if (!gTut) return;
@@ -789,6 +801,10 @@
           const cy = (pTL.y + pBR.y) / 2;
           Sim.el('circle', {
             cx, cy, r: 22,
+            fill: 'none', stroke: '#020617', 'stroke-width': 4.4, 'stroke-opacity': 0.80,
+          }, gTut);
+          Sim.el('circle', {
+            cx, cy, r: 22,
             fill: 'none', stroke: '#22d3ee', 'stroke-width': 2.2,
             class: 'tut-hole-ring',
           }, gTut);
@@ -798,9 +814,12 @@
     }
 
     const isBack = Sim.state.viewMode === 'back';
+    const isXray = Sim.state.viewMode === 'xray';
+    items = filterItemsForFace(step, items, isBack, isXray);
+    if (!items.length) return;
     const dense = items.length > 10;
 
-    // 1. Resolve all pixel coordinates & draw pulsing pad rings first (underneath labels)
+    // 1. Resolve all pixel coordinates & draw high-contrast pulsing pad rings first (underneath labels)
     const resolved = items.map(item => {
       const [col, row] = item.coord;
       const stroke = COLOR_HEX[item.color] || '#22d3ee';
@@ -812,13 +831,70 @@
     resolved.forEach(({ stroke, p }) => {
       Sim.el('circle', {
         cx: p.x, cy: p.y, r: 11.5,
+        fill: 'none', stroke: '#020617', 'stroke-width': 4.6, 'stroke-opacity': 0.85,
+      }, gTut);
+      Sim.el('circle', {
+        cx: p.x, cy: p.y, r: 11.5,
         fill: 'none', stroke, 'stroke-width': 2.5,
         class: 'tut-hole-ring',
       }, gTut);
     });
 
-    // 2. Place every label pill using collision-free candidate scoring + leader line
+    // 2. Seed static component/zone label boxes & soft avoid zones so pills NEVER collide with board text!
     const placedBoxes = [];
+    const avoidZones = [];
+    const PX_MM = Sim.PITCH / Sim.PITCH_MM;
+
+    if (!isBack) {
+      if (step.id >= 9) {
+        const pTL = Sim.holePos(1, 18), pBR = Sim.holePos(4, 20);
+        const cx = (pTL.x + pBR.x) / 2, cy = (pTL.y + pBR.y) / 2;
+        const bw = 6.0 * PX_MM;
+        placedBoxes.push({ x: cx - 28, y: cy - bw / 2 - 14, w: 56, h: 12 });
+      }
+      if (step.id >= 10) {
+        const p7s = Sim.holePos(7, 19);
+        const swH = 4.3 * PX_MM;
+        placedBoxes.push({ x: p7s.x - 30, y: p7s.y - swH / 2 - 15, w: 60, h: 13 });
+        avoidZones.push({ x: p7s.x - 50, y: p7s.y - 25, w: 100, h: 50 });
+      }
+      if (step.id >= 11) {
+        const pTL = Sim.holePos(11, 18), pBR = Sim.holePos(14, 20);
+        const cx = (pTL.x + pBR.x) / 2, cy = (pTL.y + pBR.y) / 2;
+        const bw = 6.0 * PX_MM;
+        placedBoxes.push({ x: cx - 30, y: cy - bw / 2 - 14, w: 60, h: 12 });
+      }
+    }
+    if (isBack || isXray) {
+      if (step.id >= 15) {
+        const pN = Sim.holePos(10, 20);
+        placedBoxes.push({ x: pN.x - 20, y: pN.y + 6, w: 40, h: 13 });
+      }
+      if (step.id >= 16) {
+        const pP = Sim.holePos(7, 20);
+        placedBoxes.push({ x: pP.x - 20, y: pP.y + 6, w: 40, h: 13 });
+      }
+      if (step.id >= 19) {
+        const pTopL = Sim.holePos(1, 1), pTopR = Sim.holePos(14, 1);
+        const topX = Math.min(pTopL.x, pTopR.x) - 10;
+        const topZoneY1 = Sim.holePos(1, 1).y - 16;
+        placedBoxes.push({ x: topX + 6, y: topZoneY1 + 1, w: 138, h: 13 });
+
+        const pBotA = Sim.holePos(3, 13), pBotB = Sim.holePos(13, 13);
+        const botX = Math.min(pBotA.x, pBotB.x) - 6;
+        const botZoneY2 = Sim.holePos(1, 20).y + 12;
+        placedBoxes.push({ x: botX + 6, y: botZoneY2 - 14, w: 178, h: 13 });
+
+        const pGap = Sim.holePos(7.5, 8.38);
+        placedBoxes.push({ x: pGap.x - 86, y: pGap.y - 7, w: 172, h: 13 });
+      }
+      if (step.id === 3 || step.id === 18) {
+        const p6I = Sim.holePos(6, 9), p9L = Sim.holePos(9, 12);
+        const cx = (p6I.x + p9L.x) / 2, cy = (p6I.y + p9L.y) / 2;
+        avoidZones.push({ x: cx - 56, y: cy - 34, w: 112, h: 68 });
+      }
+    }
+
     const h = 15.0;
     const SVG_MIN_X = 6, SVG_MAX_X = 514, SVG_MIN_Y = 6, SVG_MAX_Y = 789;
 
@@ -843,17 +919,25 @@
       const pushRight = (dx, dy) => offsets.push([dx + w / 2, dy - h / 2]);
       const pushLeft  = (dx, dy) => offsets.push([-dx - w / 2, dy - h / 2]);
 
-      const preferBelow = (hasAbove && !hasBelow) || (item.coord && item.coord[1] === 20);
-      const xShift = hasLeft && !hasRight ? 18 : (hasRight && !hasLeft ? -18 : 0);
+      const isStep10Front = !isBack && step.id === 10;
+      const preferBelow = isStep10Front || (hasAbove && !hasBelow) || (item.coord && item.coord[1] === 20);
+      const xShift = isStep10Front
+        ? (item.coord[0] === 6 ? -44 : (item.coord[0] === 8 ? 44 : 0))
+        : (hasLeft && !hasRight ? 18 : (hasRight && !hasLeft ? -18 : 0));
 
       if (preferBelow) {
+        if (isStep10Front) {
+          pushBelow(xShift, 26);
+          pushBelow(xShift, 42);
+        }
         pushBelow(xShift, 15);
+        pushBelow(xShift, 24);
         pushBelow(0, 15);
         pushBelow(xShift, 31);
-        pushBelow(-26, 15);
-        pushBelow(26, 15);
-        pushBelow(-34, 31);
-        pushBelow(34, 31);
+        pushBelow(-26, 24);
+        pushBelow(26, 24);
+        pushBelow(-34, 34);
+        pushBelow(34, 34);
         pushAbove(xShift, 15);
       } else {
         pushAbove(xShift, 15);
@@ -896,6 +980,9 @@
         let score = 0;
         for (const pb of placedBoxes) {
           if (boxesOverlap(box, pb, 2.5)) score += 10000;
+        }
+        for (const az of avoidZones) {
+          if (boxesOverlap(box, az, 1.5)) score += 2500;
         }
         for (const other of resolved) {
           if (boxHitsCircle(box, other.p.x, other.p.y, 13.5)) score += 2000;
@@ -1313,7 +1400,7 @@
     syncTutorialPadding();
   }
 
-  function getActiveTutorialHighlightPins(viewingBackOverride) {
+  function getActiveTutorialHighlightPins(viewingBackOverride, showAll = false) {
     if (!tutState.open) return [];
     const steps = buildTutorialSteps();
     const step = steps[tutState.stepIdx];
@@ -1334,6 +1421,7 @@
       }
     }
     const isBack = typeof viewingBackOverride === 'boolean' ? viewingBackOverride : (step.side === 'back');
+    items = filterItemsForFace(step, items, isBack, showAll);
     const dense = items.length > 10;
     return items.map(it => ({
       coord: it.coord,

@@ -305,6 +305,15 @@ body.tutorial-active #layerTutorialHighlights {
 .world3d-badge-tl {
   top: 10px;
   left: 10px;
+  right: 10px;
+}
+#stage2dWrap {
+  max-width: min(450px, calc((100vh - 330px) * 0.654));
+}
+@media (min-width: 1024px) {
+  .wire-bar-top {
+    flex-wrap: nowrap;
+  }
 }
 .world3d-hint-bl {
   bottom: 10px;

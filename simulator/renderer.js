@@ -15,9 +15,10 @@
     const COLS = Sim.COLS;
     const ROWS = Sim.ROWS;
 
-    const gKeychain   = document.getElementById('layerKeychain');
-    const gSubstrate  = document.getElementById('layerPcbSubstrate');
-    const gHoles      = document.getElementById('layerHolesAndSilkscreen');
+    const gKeychain      = document.getElementById('layerKeychain');
+    const gKeychainFront = document.getElementById('layerKeychainFront');
+    const gSubstrate     = document.getElementById('layerPcbSubstrate');
+    const gHoles         = document.getElementById('layerHolesAndSilkscreen');
     const gTraces     = document.getElementById('layerTracesBack');
     const gBackPower  = document.getElementById('layerBackPowerStage');
     const gBackComps  = document.getElementById('layerBackComponents');
@@ -35,10 +36,10 @@
 
     document.getElementById('dataRangeLabel').textContent = `Yellow 0 → ${leds.length - 1}`;
     const badge = document.getElementById('viewOrientationBadge');
-    if (isFront) badge.textContent = 'Front · Keyring Top-Left (01→14, A→T)';
-    else if (isBack) badge.textContent = 'Back · Keyring Top-Right (14→01 · Print T→A)';
-    else if (isWorld) badge.textContent = 'World Mode · 3D Real-mm Inspector';
-    else badge.textContent = 'X-Ray · Both Layers (01 → 14)';
+    if (isFront) badge.textContent = 'Front · 01→14, A→T';
+    else if (isBack) badge.textContent = 'Back · 14→01 · PRT T→A';
+    else if (isWorld) badge.textContent = '3D World · Real mm';
+    else badge.textContent = 'X-Ray · Both Layers';
 
     if (state.density === 12) {
       document.getElementById('clearanceSpanBadge').textContent = '7.18–10.78 mm (Zero Flange Contact)';
@@ -55,7 +56,7 @@
     }
     if (isWorld) return;
 
-    [gKeychain, gSubstrate, gHoles, gTraces, gBackPower, gBackComps, gComponents, gClearance, gLedGlows, gHighlights, gTutorial].forEach(g => {
+    [gKeychain, gKeychainFront, gSubstrate, gHoles, gTraces, gBackPower, gBackComps, gComponents, gClearance, gLedGlows, gHighlights, gTutorial].forEach(g => {
       if (g) while (g.firstChild) g.removeChild(g.firstChild);
     });
     Sim.ledDomNodes = [];
@@ -84,13 +85,19 @@
       }, gKeychain);
     }
     el('path', {
-      d: `M ${ringX - 4} 97 C ${ringX - 6} 113, ${ringX - 6} 125, ${ringX} ${mTopY + 3}`,
-      fill: 'none', stroke: 'url(#silverMetal)', 'stroke-width': 3.5, 'stroke-linecap': 'round'
-    }, gKeychain);
-    el('path', {
       d: `M ${ringX + 4} 97 C ${ringX + 6} 113, ${ringX + 6} 125, ${ringX} ${mTopY + 3}`,
-      fill: 'none', stroke: '#94a3b8', 'stroke-width': 2.1, 'stroke-linecap': 'round'
+      fill: 'none', stroke: '#94a3b8', 'stroke-width': 2.2, 'stroke-linecap': 'round'
     }, gKeychain);
+    if (gKeychainFront) {
+      el('path', {
+        d: `M ${ringX - 4} 97 C ${ringX - 6} 112, ${ringX - 5} 124, ${ringX - 0.5} ${mTopY + 3.5}`,
+        fill: 'none', stroke: 'url(#silverMetal)', 'stroke-width': 3.6, 'stroke-linecap': 'round'
+      }, gKeychainFront);
+      el('path', {
+        d: `M ${ringX - 3.6} 99 C ${ringX - 5.2} 112, ${ringX - 4.4} 122, ${ringX - 0.8} ${mTopY + 1.5}`,
+        fill: 'none', stroke: '#f8fafc', 'stroke-opacity': 0.72, 'stroke-width': 1.1, 'stroke-linecap': 'round'
+      }, gKeychainFront);
+    }
 
     // --- B. FR4 PERFBOARD SUBSTRATE ---
     el('rect', {
@@ -386,24 +393,24 @@
         const tabX = h.tabSide > 0 ? (pC.x + rHolder - 6) : (pC.x - rHolder - 22);
         el('rect', {
           x: tabX, y: pC.y - 28, width: 28, height: 56, rx: 5,
-          fill: '#0f172a', 'fill-opacity': isBack ? 0.62 : 0.24,
-          stroke: '#64748b', 'stroke-width': 1.6
+          fill: '#1e293b', 'fill-opacity': isBack ? 0.80 : 0.30,
+          stroke: '#cbd5e1', 'stroke-width': 1.8
         }, gP);
         const tabPlus = el('text', {
-          x: tabX + 14, y: pC.y + 4, 'text-anchor': 'middle',
-          fill: '#fca5a5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 11, 'font-weight': 800
+          x: tabX + 14, y: pC.y + 4.5, 'text-anchor': 'middle',
+          fill: '#fca5a5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 12, 'font-weight': 800
         }, gP);
         tabPlus.textContent = '+';
 
         el('circle', {
           cx: pC.x, cy: pC.y, r: rHolder,
-          fill: '#0f172a', 'fill-opacity': isBack ? 0.44 : 0.18,
-          stroke: '#64748b', 'stroke-width': 2, 'stroke-dasharray': isXray ? '5 4' : ''
+          fill: '#0f172a', 'fill-opacity': isBack ? 0.30 : 0.14,
+          stroke: '#94a3b8', 'stroke-width': 2.2, 'stroke-dasharray': isXray ? '5 4' : ''
         }, gP);
         el('circle', {
           cx: pC.x, cy: pC.y, r: 110.2, // Exact 20.0 mm IEC CR2032 cell
-          fill: 'url(#coinCellGrad)', 'fill-opacity': isBack ? 0.26 : 0.12,
-          stroke: '#cbd5e1', 'stroke-width': 1.4
+          fill: 'url(#coinCellGrad)', 'fill-opacity': isBack ? 0.22 : 0.10,
+          stroke: '#cbd5e1', 'stroke-width': 1.5
         }, gP);
         el('circle', {
           cx: pC.x, cy: pC.y, r: rHolder,
@@ -411,8 +418,8 @@
         }, gHit);
         el('rect', {
           x: pC.x - 104, y: lblY - 16, width: 208, height: 32, rx: 7,
-          fill: '#020617', 'fill-opacity': isBack ? 0.72 : 0.34,
-          stroke: '#475569', 'stroke-opacity': 0.55, 'stroke-width': 0.8
+          fill: '#020617', 'fill-opacity': isBack ? 0.88 : 0.38,
+          stroke: '#64748b', 'stroke-opacity': 0.72, 'stroke-width': 0.9
         }, gHit);
         const t1 = el('text', {
           x: pC.x, y: lblY - 3, 'text-anchor': 'middle',
@@ -753,20 +760,48 @@
 
       if (!foldedUp) {
         const cy = (pPos.y + pNeg.y) / 2;
-        el('circle', { cx, cy, r: capDiam / 2, fill: '#0f172a', stroke: '#64748b', 'stroke-width': 1.5 }, gCap);
-        el('circle', { cx, cy, r: capDiam / 2 - 4, fill: 'url(#silverMetal)', stroke: '#475569', 'stroke-width': 1.0 }, gCap);
-        el('line', { x1: cx - 14, y1: cy - 14, x2: cx + 14, y2: cy + 14, stroke: '#64748b', 'stroke-width': 1.1 }, gCap);
-        el('line', { x1: cx + 14, y1: cy - 14, x2: cx - 14, y2: cy + 14, stroke: '#64748b', 'stroke-width': 1.1 }, gCap);
+        const rCap = capDiam / 2;
+        el('circle', { cx, cy, r: rCap, fill: '#0f172a', stroke: '#64748b', 'stroke-width': 1.5 }, gCap);
+        // Pale-grey (-) polarity stripe crescent on the 14P (lower) half of the black sleeve
+        const sx1 = cx - rCap * 0.72, sx2 = cx + rCap * 0.72;
+        const sy1 = cy + rCap * 0.54;
+        el('path', {
+          d: `M ${sx1.toFixed(1)} ${sy1.toFixed(1)} A ${rCap.toFixed(1)} ${rCap.toFixed(1)} 0 0 0 ${sx2.toFixed(1)} ${sy1.toFixed(1)} L ${(cx + rCap * 0.48).toFixed(1)} ${(cy + 14).toFixed(1)} L ${(cx - rCap * 0.48).toFixed(1)} ${(cy + 14).toFixed(1)} Z`,
+          fill: '#cbd5e1', opacity: 0.92
+        }, gCap);
+        el('circle', { cx, cy, r: rCap - 5, fill: 'url(#silverMetal)', stroke: '#475569', 'stroke-width': 1.0 }, gCap);
+        el('line', { x1: cx - 13, y1: cy - 13, x2: cx + 13, y2: cy + 13, stroke: '#64748b', 'stroke-width': 1.1 }, gCap);
+        el('line', { x1: cx + 13, y1: cy - 13, x2: cx - 13, y2: cy + 13, stroke: '#64748b', 'stroke-width': 1.1 }, gCap);
+        const tPlus = el('text', {
+          x: cx, y: cy - 18, 'text-anchor': 'middle',
+          fill: '#fca5a5', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.0, 'font-weight': 800
+        }, gCap);
+        tPlus.textContent = '+';
+        const tMinus = el('text', {
+          x: cx, y: cy + 25.5, 'text-anchor': 'middle',
+          fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 8.5, 'font-weight': 900
+        }, gCap);
+        tMinus.textContent = '−';
         const t1 = el('text', {
           x: cx, y: cy - 2, 'text-anchor': 'middle',
           fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5, 'font-weight': 800
         }, gCap);
         t1.textContent = '470µF';
         const t2 = el('text', {
-          x: cx, y: cy + 9, 'text-anchor': 'middle',
-          fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.4, 'font-weight': 700
+          x: cx, y: cy + 8.5, 'text-anchor': 'middle',
+          fill: '#0f172a', 'font-family': 'JetBrains Mono, monospace', 'font-size': 6.2, 'font-weight': 700
         }, gCap);
         t2.textContent = 'UPRIGHT';
+        if (isBack) {
+          [[pPos.y, 'F'], [pNeg.y, 'E']].forEach(([ry, ch]) => {
+            const tr = el('text', {
+              x: Sim.BOARD.x + 6.2, y: ry + 3, 'text-anchor': 'middle',
+              fill: '#fef08a', 'fill-opacity': 0.92,
+              'font-family': 'JetBrains Mono, monospace', 'font-size': 7.5, 'font-weight': 700
+            }, gBackComps);
+            tr.textContent = ch;
+          });
+        }
       } else {
         el('line', { x1: cx, y1: pPos.y, x2: cx - 6, y2: pPos.y - 13, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
         el('line', { x1: cx, y1: pNeg.y, x2: cx + 6, y2: pPos.y - 13, stroke: '#cbd5e1', 'stroke-width': 2.4, 'stroke-linecap': 'round' }, gCap);
@@ -936,8 +971,9 @@
         x: nubX, y: cy - 11, width: 22, height: 22, rx: 3,
         fill: state.powerOn ? '#10b981' : '#475569', stroke: '#f8fafc', 'stroke-width': 1
       }, gSw);
-      el('line', { x1: nubX + 7, y1: cy - 6, x2: nubX + 7, y2: cy + 6, stroke: '#0f172a', 'stroke-width': 1.3 }, gSw);
-      el('line', { x1: nubX + 15, y1: cy - 6, x2: nubX + 15, y2: cy + 6, stroke: '#0f172a', 'stroke-width': 1.3 }, gSw);
+      el('line', { x1: nubX + 6,  y1: cy - 6, x2: nubX + 6,  y2: cy + 6, stroke: '#0f172a', 'stroke-width': 1.2 }, gSw);
+      el('line', { x1: nubX + 11, y1: cy - 6, x2: nubX + 11, y2: cy + 6, stroke: '#0f172a', 'stroke-width': 1.2 }, gSw);
+      el('line', { x1: nubX + 16, y1: cy - 6, x2: nubX + 16, y2: cy + 6, stroke: '#0f172a', 'stroke-width': 1.2 }, gSw);
 
       const swLbl = el('text', {
         x: cx, y: cy - swH / 2 - 5, 'text-anchor': 'middle',
@@ -1032,6 +1068,21 @@
         Sim.renderSelectionHighlights();
       });
     });
+
+    // Step 21: 3× M2 pan-head Phillips screws on the 3 non-keyring Front corners (Top-Left keyring hole stays OPEN!)
+    if (stepId >= 21) {
+      const B = Sim.BOARD;
+      const mLeftX  = B.x + 27.5;
+      const mRightX = B.x + B.w - 27.5;
+      const mTopY   = B.y + 27.5;
+      const mBotY   = B.y + B.h - 27.5;
+      const gScrews = el('g', { opacity: compAlpha, filter: isXray ? '' : 'url(#compShadow)', 'pointer-events': 'none' }, gComponents);
+      [[mRightX, mTopY], [mLeftX, mBotY], [mRightX, mBotY]].forEach(([sx, sy]) => {
+        el('circle', { cx: sx, cy: sy, r: 11.2, fill: 'url(#silverMetal)', stroke: '#475569', 'stroke-width': 1.4 }, gScrews);
+        el('line', { x1: sx - 5.0, y1: sy, x2: sx + 5.0, y2: sy, stroke: '#1e293b', 'stroke-width': 2.0, 'stroke-linecap': 'round' }, gScrews);
+        el('line', { x1: sx, y1: sy - 5.0, x2: sx, y2: sy + 5.0, stroke: '#1e293b', 'stroke-width': 2.0, 'stroke-linecap': 'round' }, gScrews);
+      });
+    }
   }
 
   function renderClearanceOverlay(gClearance, leds) {

@@ -108,15 +108,15 @@
     backend: 'canvas2d',
     yaw: 0.44,
     pitch: 0.26,
-    dist: 124,
+    dist: 156,
     targetX: 0,
-    targetY: 2.5,
+    targetY: 13.5,
     targetZ: 0,
     goalYaw: 0.44,
     goalPitch: 0.26,
-    goalDist: 124,
+    goalDist: 156,
     goalTx: 0,
-    goalTy: 2.5,
+    goalTy: 13.5,
     goalTz: 0,
     explode: 0,
     ambientLight: 0.30, // 0.00 = Pitch Black -> 1.00 = Bright Daylight (default 30% Dim Room)
@@ -140,9 +140,9 @@
   };
 
   const CAM_PRESETS = {
-    iso:    { yaw: 0.44,  pitch: 0.26, dist: 124, tx: 0,    ty: 2.5,   tz: 0 },
-    front:  { yaw: 0.0,   pitch: 0.03, dist: 122, tx: 0,    ty: 2.5,   tz: 0 },
-    back:   { yaw: Math.PI, pitch: 0.04, dist: 122, tx: 0,  ty: 2.5,   tz: 0 },
+    iso:    { yaw: 0.44,  pitch: 0.26, dist: 158, tx: 0,    ty: 13.5,  tz: 0 },
+    front:  { yaw: 0.0,   pitch: 0.03, dist: 156, tx: 0,    ty: 13.5,  tz: 0 },
+    back:   { yaw: Math.PI, pitch: 0.04, dist: 156, tx: 0,  ty: 13.5,  tz: 0 },
     side:   { yaw: Math.PI * 0.48, pitch: 0.06, dist: 94, tx: 0, ty: -1.5, tz: 1.0 },
     ledleg: { yaw: 1.08,  pitch: 0.14, dist: 26,  tx: 0,    ty: -15.2, tz: 4.0 },
     socket: { yaw: Math.PI - 0.28, pitch: 0.18, dist: 38, tx: 0, ty: -1.3, tz: -3.2 },
@@ -241,7 +241,7 @@
     const ez = worldState.targetZ + worldState.dist * cp * cy;
     camPos = [ex, ey, ez];
     makeLookAt(viewMat, ex, ey, ez, worldState.targetX, worldState.targetY, worldState.targetZ, 0, 1, 0);
-    makePerspective(projMat, (36 * Math.PI) / 180, Math.max(0.4, vpW / Math.max(1, vpH)), 0.8, 500);
+    makePerspective(projMat, (36 * Math.PI) / 180, Math.max(0.4, vpW / Math.max(1, vpH)), 1.8, 420);
     mulMat4(mvpMat, projMat, viewMat);
   }
 
@@ -287,6 +287,7 @@
       em: opts.emissive || 0,
       metal: opts.metal || 0,
       ledIdx: opts.ledIdx !== undefined ? opts.ledIdx : -1,
+      depthBias: opts.depthBias || 0,
     });
   }
 
@@ -532,11 +533,13 @@
 
   // Smooth concave 60/40 leaded solder fillet cone around a trimmed component pin
   function addSolderFillet(px, py, zBoard, dirZ, rBase, height) {
-    const solderCol = [0.85, 0.89, 0.94];
-    const zMid = zBoard + dirZ * height * 0.48;
-    const zTip = zBoard + dirZ * height;
-    addCylinder(px, py, zBoard, px, py, zMid, rBase, rBase * 0.56, 10, solderCol, { metal: 0.92, cap0: false });
-    addCylinder(px, py, zMid, px, py, zTip, rBase * 0.56, 0.24, 10, solderCol, { metal: 0.95, cap0: false });
+    const solderCol = [0.89, 0.92, 0.96];
+    const z0   = zBoard + dirZ * 0.055;
+    const zMid = z0 + dirZ * height * 0.48;
+    const zTip = z0 + dirZ * height;
+    addCylinder(px, py, z0, px, py, zMid, rBase, rBase * 0.56, 10, solderCol, { metal: 0.68, cap0: false });
+    addCylinder(px, py, zMid, px, py, zTip, rBase * 0.56, 0.25, 10, solderCol, { metal: 0.72, cap0: false });
+    addSphere(px, py, zTip, 0.26, 0.26, 0.16, 4, 8, [0.92, 0.95, 0.98], { metal: 0.72 });
   }
 
   function addTubePath(pts, radius, col, segs = 8, opts = {}) {
@@ -1061,33 +1064,70 @@
     const fr4CoreCol = [0.58, 0.54, 0.35]; // Authentic yellowish-olive fiberglass FR-4 cut edge!
     const nxSub = 10, nySub = 14;
     const dxSub = SPECS.BOARD_W / nxSub, dySub = SPECS.BOARD_H / nySub;
+    const hw = SPECS.BOARD_W / 2, hh = SPECS.BOARD_H / 2;
+    const cCut = 1.05; // Subtle chamfered outer corners matching 2D rx=10 silhouette!
     for (let ix = 0; ix < nxSub; ix++) {
-      const x0 = -SPECS.BOARD_W / 2 + ix * dxSub, x1 = x0 + dxSub;
+      const x0 = -hw + ix * dxSub, x1 = x0 + dxSub;
       for (let iy = 0; iy < nySub; iy++) {
-        const y0 = -SPECS.BOARD_H / 2 + iy * dySub, y1 = y0 + dySub;
-        addQuad(x0, y0,  HALF_T, x1, y0,  HALF_T, x1, y1,  HALF_T, x0, y1,  HALF_T, maskCol, { alpha: pcbAlpha });
-        addQuad(x1, y0, -HALF_T, x0, y0, -HALF_T, x0, y1, -HALF_T, x1, y1, -HALF_T, maskCol, { alpha: pcbAlpha });
+        const y0 = -hh + iy * dySub, y1 = y0 + dySub;
+        const isL = ix === 0, isR = ix === nxSub - 1;
+        const isB = iy === 0, isT = iy === nySub - 1;
+        if ((isL || isR) && (isB || isT)) {
+          const sx = isR ? 1 : -1;
+          const sy = isT ? 1 : -1;
+          const cxOut = sx * hw, cyOut = sy * hh;
+          const cxCut = sx * (hw - cCut), cyCut = sy * (hh - cCut);
+          const cxIn  = isL ? x1 : x0;
+          const cyIn  = isB ? y1 : y0;
+          [HALF_T, -HALF_T].forEach((zf, fi) => {
+            const tri = (ax, ay, bx, by, px, py) => {
+              if (fi === 0) pushTri(targetList({ alpha: pcbAlpha }), ax, ay, zf, bx, by, zf, px, py, zf, maskCol, { alpha: pcbAlpha, depthBias: 0.85 });
+              else pushTri(targetList({ alpha: pcbAlpha }), ax, ay, zf, px, py, zf, bx, by, zf, maskCol, { alpha: pcbAlpha, depthBias: 0.85 });
+            };
+            // Fan 3 outward-wound triangles from inner cell corner around the chamfered perimeter
+            const ptsPerim = [
+              [cxIn, cyOut],
+              [cxCut, cyOut],
+              [cxOut, cyCut],
+              [cxOut, cyIn],
+            ];
+            if (sx * sy > 0) ptsPerim.reverse();
+            for (let k = 0; k < ptsPerim.length - 1; k++) {
+              tri(cxIn, cyIn, ptsPerim[k][0], ptsPerim[k][1], ptsPerim[k + 1][0], ptsPerim[k + 1][1]);
+            }
+          });
+        } else {
+          addQuad(x0, y0,  HALF_T, x1, y0,  HALF_T, x1, y1,  HALF_T, x0, y1,  HALF_T, maskCol, { alpha: pcbAlpha, depthBias: 0.85 });
+          addQuad(x1, y0, -HALF_T, x0, y0, -HALF_T, x0, y1, -HALF_T, x1, y1, -HALF_T, maskCol, { alpha: pcbAlpha, depthBias: 0.85 });
+        }
       }
     }
-    // FR-4 fiberglass core edge (1.44 mm) + thin green solder mask lip (0.08 mm top/bottom)
-    const hw = SPECS.BOARD_W / 2, hh = SPECS.BOARD_H / 2;
-    addQuad(-hw,  hh,  HALF_T,  hw,  hh,  HALF_T,  hw,  hh, -HALF_T, -hw,  hh, -HALF_T, fr4CoreCol, { alpha: pcbAlpha });
-    addQuad(-hw, -hh, -HALF_T,  hw, -hh, -HALF_T,  hw, -hh,  HALF_T, -hw, -hh,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
-    addQuad( hw, -hh,  HALF_T,  hw, -hh, -HALF_T,  hw,  hh, -HALF_T,  hw,  hh,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
-    addQuad(-hw, -hh, -HALF_T, -hw, -hh,  HALF_T, -hw,  hh,  HALF_T, -hw,  hh, -HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    // FR-4 fiberglass core edge (including 4 corner chamfers)
+    addQuad(-hw + cCut,  hh,  HALF_T,  hw - cCut,  hh,  HALF_T,  hw - cCut,  hh, -HALF_T, -hw + cCut,  hh, -HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad(-hw + cCut, -hh, -HALF_T,  hw - cCut, -hh, -HALF_T,  hw - cCut, -hh,  HALF_T, -hw + cCut, -hh,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad( hw, -hh + cCut,  HALF_T,  hw, -hh + cCut, -HALF_T,  hw,  hh - cCut, -HALF_T,  hw,  hh - cCut,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad(-hw, -hh + cCut, -HALF_T, -hw, -hh + cCut,  HALF_T, -hw,  hh - cCut,  HALF_T, -hw,  hh - cCut, -HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    // 4 Corner chamfer walls
+    addQuad(-hw + cCut,  hh,  HALF_T, -hw + cCut,  hh, -HALF_T, -hw,  hh - cCut, -HALF_T, -hw,  hh - cCut,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad( hw,  hh - cCut,  HALF_T,  hw,  hh - cCut, -HALF_T,  hw - cCut,  hh, -HALF_T,  hw - cCut,  hh,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad( hw - cCut, -hh,  HALF_T,  hw - cCut, -hh, -HALF_T,  hw, -hh + cCut, -HALF_T,  hw, -hh + cCut,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
+    addQuad(-hw, -hh + cCut,  HALF_T, -hw, -hh + cCut, -HALF_T, -hw + cCut, -hh, -HALF_T, -hw + cCut, -hh,  HALF_T, fr4CoreCol, { alpha: pcbAlpha });
 
     // 4 Corner Unplated M2 Mounting Holes (±17.50, ±27.50 mm; ID 2.20 mm, matching PY-4cm*6cm board)
     [[-SPECS.MOUNT_X, SPECS.MOUNT_Y], [SPECS.MOUNT_X, SPECS.MOUNT_Y], [-SPECS.MOUNT_X, -SPECS.MOUNT_Y], [SPECS.MOUNT_X, -SPECS.MOUNT_Y]].forEach(([mx, my]) => {
-      addDiscZ(mx, my,  HALF_T + 0.04, SPECS.MOUNT_ID / 2,  1, 16, [0.02, 0.03, 0.06], { alpha: pcbAlpha });
-      addDiscZ(mx, my, -HALF_T - 0.04, SPECS.MOUNT_ID / 2, -1, 16, [0.02, 0.03, 0.06], { alpha: pcbAlpha });
+      addDiscZ(mx, my,  HALF_T + 0.060, SPECS.MOUNT_ID / 2 + 0.18,  1, 16, [0.06, 0.16, 0.10], { alpha: pcbAlpha, depthBias: -0.25 });
+      addDiscZ(mx, my,  HALF_T + 0.082, SPECS.MOUNT_ID / 2,         1, 16, [0.02, 0.03, 0.06], { alpha: pcbAlpha, depthBias: -0.45 });
+      addDiscZ(mx, my, -HALF_T - 0.060, SPECS.MOUNT_ID / 2 + 0.18, -1, 16, [0.06, 0.16, 0.10], { alpha: pcbAlpha, depthBias: -0.25 });
+      addDiscZ(mx, my, -HALF_T - 0.082, SPECS.MOUNT_ID / 2,        -1, 16, [0.02, 0.03, 0.06], { alpha: pcbAlpha, depthBias: -0.45 });
+      addCylinder(mx, my, -HALF_T, mx, my, HALF_T, SPECS.MOUNT_ID / 2, SPECS.MOUNT_ID / 2, 14, [0.16, 0.17, 0.12], { cap0: false, cap1: false, alpha: pcbAlpha });
     });
 
     // 24 Solid Silver-Tinned Top & Bottom Oval Edge Pads (Cols 02..13 @ y = ±27.50 mm, no center hole)
     for (let c = 2; c <= 13; c++) {
       const px = mmX(c);
       [SPECS.MOUNT_Y, -SPECS.MOUNT_Y].forEach(py => {
-        addOvalPadZ(px, py,  HALF_T + 0.03, 0.85, 1.45,  1, 12, METAL_TIN, { metal: 0.85, alpha: pcbAlpha });
-        addOvalPadZ(px, py, -HALF_T - 0.03, 0.85, 1.45, -1, 12, METAL_TIN, { metal: 0.85, alpha: pcbAlpha });
+        addOvalPadZ(px, py,  HALF_T + 0.055, 0.85, 1.45,  1, 12, METAL_TIN, { metal: 0.85, alpha: pcbAlpha, depthBias: -0.25 });
+        addOvalPadZ(px, py, -HALF_T - 0.055, 0.85, 1.45, -1, 12, METAL_TIN, { metal: 0.85, alpha: pcbAlpha, depthBias: -0.25 });
       });
     }
 
@@ -1098,10 +1138,10 @@
       const py = mmY(r);
       for (let c = 1; c <= 14; c++) {
         const px = mmX(c);
-        addDiscZ(px, py,  HALF_T + 0.025, padR,   1, 10, METAL_TIN, { metal: 0.82, alpha: pcbAlpha });
-        addDiscZ(px, py,  HALF_T + 0.04,  holeR,  1, 10, [0.04, 0.06, 0.09], { alpha: pcbAlpha });
-        addDiscZ(px, py, -HALF_T - 0.025, padR,  -1, 10, METAL_TIN, { metal: 0.82, alpha: pcbAlpha });
-        addDiscZ(px, py, -HALF_T - 0.04,  holeR, -1, 10, [0.04, 0.06, 0.09], { alpha: pcbAlpha });
+        addDiscZ(px, py,  HALF_T + 0.055, padR,   1, 10, METAL_TIN, { metal: 0.82, alpha: pcbAlpha, depthBias: -0.25 });
+        addDiscZ(px, py,  HALF_T + 0.080, holeR,  1, 10, [0.04, 0.06, 0.09], { alpha: pcbAlpha, depthBias: -0.45 });
+        addDiscZ(px, py, -HALF_T - 0.055, padR,  -1, 10, METAL_TIN, { metal: 0.82, alpha: pcbAlpha, depthBias: -0.25 });
+        addDiscZ(px, py, -HALF_T - 0.080, holeR, -1, 10, [0.04, 0.06, 0.09], { alpha: pcbAlpha, depthBias: -0.45 });
       }
     }
 
@@ -1268,11 +1308,12 @@
         const sockCol = [0.14, 0.17, 0.23];
         addBox(cx, yTop, zSockMid, SPECS.SOCK_L, 2.54, sh, sockCol);
         addBox(cx, yBot, zSockMid, SPECS.SOCK_L, 2.54, sh, sockCol);
-        // Right end wall (Col 06 side = xMin): split around visible half-moon orientation notch!
+        // Right end wall (Col 06 side = xMin): split around visible carved half-moon orientation notch!
         addBox(xMin - 0.57, cy + 1.85, zSockMid, 1.40, 1.40, sh - 0.35, sockCol);
         addBox(xMin - 0.57, cy - 1.85, zSockMid, 1.40, 1.40, sh - 0.35, sockCol);
-        // Distinct carved half-moon notch visual on empty socket (Col 06 side)
-        addCylinder(xMin - 0.88, cy, bz - sh - 0.02, xMin - 0.88, cy, bz - 0.4, 0.90, 0.90, 14, [0.30, 0.36, 0.46]);
+        // Flush recessed U-notch cutout bay inside socket perimeter (zero protrusion into Col 05!)
+        addBox(xMin - 0.15, cy, zSockMid + 0.15, 0.68, 2.30, sh - 0.55, [0.09, 0.11, 0.16]);
+        addBox(xMin - 0.49, cy, zSockMid + 0.25, 0.16, 2.26, sh - 0.75, [0.28, 0.34, 0.44]);
         // Left end wall (Col 09 side = xMax)
         addBox(xMax + 0.57, cy, zSockMid, 1.40, 5.10, sh - 0.35, sockCol);
 
@@ -1303,14 +1344,14 @@
             addSphere(x2, y2, HALF_T + 0.22, 0.28, 0.28, 0.28, 5, 8, METAL_TIN, { metal: 0.94 });
             addCylinder(x2, y2, HALF_T + 0.22, x2, y2, -HALF_T - 0.35, 0.25, 0.25, 8, METAL_TIN, { metal: 0.92 });
             addSolderFillet(x2, y2, HALF_T, 1, 0.64, 0.42);
-            addBackFillet(br.to[0], br.to[1], 0.72, 0.60);
+            addBackFillet(br.to[0], br.to[1], 0.78, 0.68);
           }
         });
 
         const zMcuCenter = icZ - 4.20 - SPECS.MCU_H / 2;
         if (chipInserted) {
           addBevelBox(cx, cy, zMcuCenter, SPECS.MCU_L, SPECS.MCU_W, SPECS.MCU_H, 0.35, [0.09, 0.11, 0.14]);
-          addCylinder(xMin - 0.85, cy, icZ - 7.52, xMin - 0.85, cy, icZ - 7.20, 0.85, 0.85, 14, [0.22, 0.26, 0.33]);
+          addDiscZ(cx - SPECS.MCU_L / 2 + 0.68, cy, icZ - 7.52, 0.58, -1, 14, [0.22, 0.27, 0.35]);
           addDiscZ(xMin - 0.05, yTop - 1.55, icZ - 7.53, 0.55, -1, 14, [0.76, 0.82, 0.90], { metal: 0.4 });
         }
 
@@ -1508,16 +1549,16 @@
     const zKaptonTop  = -HALF_T - 0.92 + zKapton;       // -1.72 mm
     const zPlasticMid = -HALF_T - 1.14 + zKapton * 1.1; // -1.94 mm (0.30 mm thin plastic sheet)
     if (vis.kapton) {
-      // Top Zone: Y in [+6.8, +26.8] (clears DIP-8 +5.08 mm by +1.72 mm!)
-      addBox(0, 16.8, zKaptonTop, SPECS.KAPTON_W, SPECS.KAPTON_H, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.30 });
-      // Bottom Zone: trimmed narrower (Cols 03..13 -> X in [-12.0, +13.0], Y in [-25.5, -6.0]) clearing DIP-8, 1N4007 & 470uF!
-      addBox(0.5, -15.75, zKaptonTop, 25.0, 19.5, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.30 });
-      // Clear ~0.30 mm rigid plastic shields (translucent blister-pack sheet + crisp edge trim so wires & 07T/10T pads stay 100% visible!)
+      // Top Zone: X in [-18.0, +18.0], Y in [+5.65, +25.00] (covers Rows A-H, clears DIP-8 +5.08 & M2 Nut 1 +25.19!)
+      addBox(0, 15.325, zKaptonTop, SPECS.KAPTON_W, 19.35, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.30 });
+      // Bottom Zone: trimmed narrower (Cols 03..13 -> X in [-12.0, +13.0], Y in [-25.50, -5.60]) covering Rows M-T & clearing DIP-8, 1N4007 & 470uF!
+      addBox(0.5, -15.55, zKaptonTop, 25.0, 19.9, SPECS.KAPTON_T, [0.94, 0.58, 0.06], { alpha: 0.30 });
+      // Clear ~0.30 mm rigid plastic shields (translucent blister-pack sheet + crisp edge trim so wires, Row M & 07T/10T stay 100% covered & visible!)
       const pFill = [0.62, 0.78, 0.92];
       const pEdge = [0.56, 0.80, 0.96];
       [
-        [0,   17.4,  23.0, 18.5],
-        [0.5, -16.2, 22.5, 17.5],
+        [0,   15.65, 23.0, 18.7],
+        [0.5, -15.40, 22.5, 19.4],
       ].forEach(([px, py, pw, ph]) => {
         addBox(px, py, zPlasticMid, pw, ph, 0.30, pFill, { alpha: 0.22 });
         addBox(px, py + ph / 2 - 0.14, zPlasticMid, pw, 0.28, 0.30, pEdge, { alpha: 0.50 });
@@ -1572,13 +1613,14 @@
         const yH2 = -30.0 + 0.5 + rHold;  // -18.00 mm
 
         [yH1, yH2].forEach((cy, hi) => {
-          // Thin double-sided adhesive pad + mandatory full-underside Kapton insulating both pins & flush (-) clinch dots!
+          const tabDir = hi === 0 ? -1 : 1;
+          // Thin double-sided adhesive pad + mandatory full-underside Kapton insulating BOTH bent pins & flush (-) clinch dots!
           addCylinder(0, cy, zTapeTop, 0, cy, hz, 8.8, 8.8, 24, [0.84, 0.86, 0.90]);
           addBox(0, cy, hz + 0.06, 20.0, 20.0, 0.07, [0.94, 0.58, 0.06], { alpha: 0.45 });
+          addBox(tabDir * 0.85, cy, hz + 0.27, 29.6, 4.4, 0.06, [0.94, 0.58, 0.06], { alpha: 0.48 });
           // Real closed-wall 23.0 mm OD x 8.0 mm tall black PPS CR2032 holder + rectangular (+) spring housing (25.0 mm total)
           addCylinder(0, cy, hz, 0, cy, hz - 1.40, rHold, rHold, 30, [0.09, 0.11, 0.15]);
           addCylinder(0, cy, hz - 1.40, 0, cy, hz - SPECS.HOLDER_H + 0.4, rHold, rHold, 30, [0.10, 0.12, 0.16], { cap0: false, cap1: false });
-          const tabDir = hi === 0 ? -1 : 1;
           addBox(tabDir * (rHold + 1.0), cy, hz - SPECS.HOLDER_H / 2, 2.8, 6.2, SPECS.HOLDER_H - 0.4, [0.09, 0.11, 0.15]);
           // Exact IEC 20.00 x 3.20 mm brushed stainless Energizer ECR2032 cell seated inside rim
           addCylinder(0, cy, hz - 2.60, 0, cy, hz - 2.60 - SPECS.CELL_H, rCell, rCell, 32, [0.80, 0.84, 0.90], { metal: 0.94 });
@@ -1600,38 +1642,41 @@
           hitTargets.push({ x: 0, y: cy, z: hz - 4.0, r: 9.8, item: COMPS.backBatteryPack, action: 'comp' });
         });
 
-        // Physical insulated series & power leads (ZERO holder / 470uF cap penetration & moves cleanly with zHolders!)
+        // Physical insulated series & power leads (ZERO 1N4007 / Kapton / Plastic / 470uF penetration & moves cleanly with zHolders!)
         const zPin = hz + 0.20;
-        const zFrontOfH2 = -HALF_T - 0.82 + zHolders; // cleanly between PCB wires (-1.38) and bottom holder base (-2.39), cohesive when exploded!
+        const zUnderKap = -HALF_T - 0.50 + zHolders; // cleanly UNDER Bottom Kapton (-1.65..-1.79) & Plastic without clipping!
         const posBlob = rHold + 2.35; // 13.85 mm (exact center of + solder blob)
         const negBlob = rHold + 0.65; // 12.15 mm (exact center of - solder blob, outside circular rim!)
 
-        // 1. Series link (Green): Top Holder (+) (-X) -> Bottom Holder (-) (-X)
+        // 1. Series link (Green): Top Holder (+) (-X) -> routes outboard at x=-16.65 clearing 1N4007 (-15.27..-12.67) -> Bottom Holder (-) (-X)
         addInsulatedBatteryLead([
           [-posBlob, yH1, zPin],
-          [-(rHold + 3.4), yH1 - 2.6, hz - 0.25],
-          [-(rHold + 3.4), 0, hz - 0.25],
-          [-(rHold + 2.8), yH2 + 2.6, zPin],
+          [-16.65, yH1 - 0.8, zPin],
+          [-16.65, 0, hz - 0.25],
+          [-16.65, yH2 + 0.6, hz - 0.25],
+          [-14.8, yH2, zPin],
           [-negBlob, yH2, zPin],
         ], [0.12, 0.78, 0.34], 0.68, 0.68);
 
-        // 2. BATT+ White (4-col Red) lead: Bottom Holder (+) (+X) -> cleanly routed in front of H2 to 07T!
+        // 2. BATT+ White (4-col Red) lead: Bottom Holder (+) (+X) -> steps down OUTSIDE Bottom Kapton (+14.55 > +13.0) -> runs UNDER Kapton to 07T!
         addInsulatedBatteryLead([
           [posBlob, yH2, zPin],
-          [rHold + 3.0, yH2 - 4.2, zFrontOfH2],
-          [8.0, mmY(20) - 0.4, zFrontOfH2],
-          [mmX(7) + 1.4, mmY(20), -HALF_T - 0.52 + zHolders],
+          [14.55, yH2 - 2.6, zPin],
+          [14.55, mmY(20) - 0.4, zUnderKap],
+          [8.0, mmY(20) - 0.4, zUnderKap],
+          [mmX(7) + 1.4, mmY(20), zUnderKap],
           [mmX(7), mmY(20), -HALF_T - 0.22 + zHolders],
         ], [0.94, 0.96, 0.98], 0.68, 0.75);
 
-        // 3. BATT- Black (4-col Blue) lead: Top Holder (-) (+X) -> x=+12.55 CLEAR of H1 (11.50) & 470uF (13.51) -> 10T!
+        // 3. BATT- Black (4-col Blue) lead: Top Holder (-) (+X) -> x=+12.50 clearing H1 & 470uF -> swings outside Kapton (x=+13.85) -> UNDER Kapton to 10T!
         addInsulatedBatteryLead([
           [negBlob, yH1, zPin],
-          [12.55, yH1 - 2.4, zPin],
-          [12.55, -10.5, zPin],
-          [12.55, -14.2, zFrontOfH2],
-          [10.2, mmY(19.5), zFrontOfH2],
-          [mmX(10) + 1.4, mmY(20), -HALF_T - 0.52 + zHolders],
+          [12.50, yH1 - 2.6, zPin],
+          [12.50, -10.8, zPin],
+          [13.85, -12.6, zPin],
+          [13.85, -14.2, zUnderKap],
+          [11.0, mmY(19.3), zUnderKap],
+          [mmX(10) + 1.4, mmY(20), zUnderKap],
           [mmX(10), mmY(20), -HALF_T - 0.22 + zHolders],
         ], [0.11, 0.13, 0.17], 0.68, 0.75);
 
@@ -1877,10 +1922,21 @@
     for (let y = 0; y < H; y += 32) {
       c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
     }
-    // Crisp factory silkscreen perimeter frame
+    // Crisp factory silkscreen perimeter frame (inset inside 1.05 mm corner chamfers!)
     c.strokeStyle = 'rgba(209, 250, 229, 0.22)';
     c.lineWidth = 3;
-    c.strokeRect(10, 14, W - 20, H - 28);
+    const chPx = Math.round(1.4 * (W / SPECS.BOARD_W));
+    c.beginPath();
+    c.moveTo(10 + chPx, 14);
+    c.lineTo(W - 10 - chPx, 14);
+    c.lineTo(W - 10, 14 + chPx);
+    c.lineTo(W - 10, H - 14 - chPx);
+    c.lineTo(W - 10 - chPx, H - 14);
+    c.lineTo(10 + chPx, H - 14);
+    c.lineTo(10, H - 14 - chPx);
+    c.lineTo(10, 14 + chPx);
+    c.closePath();
+    c.stroke();
 
     const drawText = (txt, xMm, yMm, sizeMm, color, rotRad = 0) => {
       const px = toPxX(xMm);
@@ -1925,6 +1981,7 @@
         const ch = Sim.fmtBackRow(row);
         drawText(ch, 18.42, yMm, 1.25, silkBackPrint);
       }
+      drawText('PRT', 18.42, 25.62, 0.85, silkBackPrint);
       // Right edge (-X side in Back view): exact factory model text!
       drawText('PY-4cm*6cm  2.54MM  22402A-18  dx', -18.45, 0, 1.38, 'rgba(220, 252, 231, 0.84)', -Math.PI / 2);
     }
@@ -1949,8 +2006,8 @@
     glTexSilkBack  = createWebGLTex(makeSilkscreenCanvas(true));
 
     const hw = SPECS.BOARD_W / 2, hh = SPECS.BOARD_H / 2;
-    const zF = HALF_T + 0.014;
-    const zB = -HALF_T - 0.014;
+    const zF = HALF_T + 0.028;
+    const zB = -HALF_T - 0.028;
 
     // Front quad: (-hw,+hh)->(0,0), (+hw,+hh)->(1,0), (+hw,-hh)->(1,1), (-hw,-hh)->(0,1)
     const frontVerts = new Float32Array([
@@ -2295,7 +2352,7 @@
 
         all.push({
           ax: pa.sx, ay: pa.sy, bx: pb.sx, by: pb.sy, cx: pc.sx, cy: pc.sy,
-          depth: (pa.depth + pb.depth + pc.depth) / 3 + (t.a < 0.99 ? -0.45 : 0),
+          depth: (pa.depth + pb.depth + pc.depth) / 3 + (t.a < 0.99 ? -0.45 : 0) + (t.depthBias || 0),
           fill: t.a < 0.99 ? `rgba(${fr},${fg},${fb},${t.a.toFixed(2)})` : `rgb(${fr},${fg},${fb})`,
         });
       }
@@ -2511,6 +2568,14 @@
           }
         }
         if (showBack) {
+          const pPrt = projectPoint(18.42, 25.62, zSilk);
+          if (pPrt.visible && pPrt.scale >= 2.2) {
+            ctx.font = `700 ${Math.max(6.5, Math.min(10, pPrt.scale * 0.85)).toFixed(1)}px "JetBrains Mono", ui-monospace, monospace`;
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.90)';
+            ctx.fillText('PRT', pPrt.sx, pPrt.sy);
+          }
+        }
+        if (showBack) {
           const pTop = projectPoint(-18.45, 10, zSilk);
           const pBot = projectPoint(-18.45, -10, zSilk);
           if (pTop.visible && pBot.visible && pTop.scale >= 2.5) {
@@ -2548,14 +2613,36 @@
       }
     }
 
-    // 3. Component Silkscreen / Etched Markings when zoomed in
+    // 2b. Front breakout bridge dashed ghosts on 3D Back view (parity with 2D Back!)
+    if (backFacing && vis.backParts && vis.stepId >= 4 && Array.isArray(Sim.FRONT_BRIDGES)) {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 2.2;
+      ctx.globalAlpha = 0.72;
+      const zBr = -HALF_T - 0.14 - worldState.explode * 5.5;
+      Sim.FRONT_BRIDGES.forEach(br => {
+        if (vis.stepId < br.minStep) return;
+        const p1 = projectPoint(mmX(br.from[0]), mmY(br.from[1]), zBr);
+        const p2 = projectPoint(mmX(br.to[0]), mmY(br.to[1]), zBr);
+        if (!p1.visible || !p2.visible) return;
+        ctx.strokeStyle = br.color;
+        ctx.beginPath();
+        ctx.moveTo(p1.sx, p1.sy);
+        ctx.lineTo(p2.sx, p2.sy);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    // 3. Component Silkscreen / Etched Markings when zoomed in (strictly Back-hemisphere gated to avoid side-view bleed!)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+    const clearlyBack = camPos[2] < -worldState.dist * 0.28 || worldState.ghostPcb;
     if (vis.backParts && backFacing) {
       const chipInserted = vis.stepId >= 18;
       const icZ = chipInserted ? (-HALF_T - worldState.explode * 19.0 - 7.55) : (-HALF_T - worldState.explode * 10.5 - 4.55);
       const pIc = projectPoint((mmX(6) + mmX(9)) / 2, (mmY(9) + mmY(12)) / 2, icZ);
-      if (pIc.visible && pIc.scale > 4.2) {
+      if (clearlyBack && pIc.visible && pIc.scale > 4.2) {
         const pCol6 = projectPoint(mmX(6), 0, icZ);
         const pCol9 = projectPoint(mmX(9), 0, icZ);
         const notchScreenRight = pCol6.sx >= pCol9.sx;
@@ -2596,7 +2683,7 @@
         });
       }
 
-      if (vis.holders && state.powerSource !== 'usb_lipo') {
+      if (clearlyBack && vis.holders && state.powerSource !== 'usb_lipo') {
         const hz = -HALF_T - 1.59 - worldState.explode * 29.0 - 6.10;
         [18.0, -18.0].forEach(cy => {
           const pc = projectPoint(0, cy + 4.0, hz);
@@ -2611,6 +2698,7 @@
 
     // 4. Precision Real-mm Caliper & Clearance Overlay
     if (state.layers.clearance) {
+      const faceOn = Math.abs(camPos[2]) > worldState.dist * 0.35;
       const drawCaliper = (p1, p2, label, color, offsetX = 0, offsetY = 0) => {
         const a = projectPoint(p1[0], p1[1], p1[2]);
         const b = projectPoint(p2[0], p2[1], p2[2]);
@@ -2637,15 +2725,17 @@
       };
 
       // Board outer dimensions (40.00 x 60.00 x 1.60 mm)
-      drawCaliper([-20, 31.8, 0], [20, 31.8, 0], '40.00 mm', '#94a3b8');
+      if (faceOn) drawCaliper([-20, 31.8, 0], [20, 31.8, 0], '40.00 mm', '#94a3b8');
       drawCaliper([-22.2, -30, 0], [-22.2, 30, 0], '60.00 mm', '#94a3b8');
 
-      // LED-to-LED center distances + +3.00 mm standoff gauge
+      // LED-to-LED center distances (planar face-on) + +3.00 mm standoff gauge
       if (vis.frontLeds && ledAnchors.length > 1) {
-        const n = ledAnchors.length;
-        for (let i = 0; i < n; i++) {
-          const a = ledAnchors[i], b = ledAnchors[(i + 1) % n];
-          drawCaliper([a.x, a.y, a.baseZ + 1.0], [b.x, b.y, b.baseZ + 1.0], `${Sim.ledSpacingMm(a.led, b.led).toFixed(2)} mm`, '#34d399');
+        if (faceOn) {
+          const n = ledAnchors.length;
+          for (let i = 0; i < n; i++) {
+            const a = ledAnchors[i], b = ledAnchors[(i + 1) % n];
+            drawCaliper([a.x, a.y, a.baseZ + 1.0], [b.x, b.y, b.baseZ + 1.0], `${Sim.ledSpacingMm(a.led, b.led).toFixed(2)} mm`, '#34d399');
+          }
         }
         const l0 = ledAnchors[0];
         drawCaliper([l0.x + 3.6, l0.y, HALF_T], [l0.x + 3.6, l0.y, l0.baseZ], '+3.00 mm', '#38bdf8', 26, 0);
@@ -2653,7 +2743,7 @@
       }
 
       // ~13.00 mm open center socket bay caliper on Back (pushed-out 23.0 mm holders!)
-      if (backFacing) {
+      if (clearlyBack) {
         drawCaliper([-14, 6.50, -HALF_T - 2.5], [-14, -6.50, -HALF_T - 2.5], '13.00 mm Bay', '#fbbf24', -34, 0);
       }
     }
@@ -2761,14 +2851,16 @@
       ctx.restore();
     }
 
-    // 6. Build Guide Tutorial 3D Target Pad Rings + Collision-Free Viewport-Culled Labels
-    if (Sim.state.tutorialMode && typeof Sim.getActiveTutorialHighlightPins === 'function') {
+    // 6. Build Guide Tutorial 3D Target Pad Rings + Collision-Free Viewport-Culled Labels (face-culled!)
+    const showAllTut = worldState.ghostPcb || worldState.explode > 0.12;
+    const edgeOnView = Math.abs(camPos[2]) < worldState.dist * 0.18 && !showAllTut;
+    if (!edgeOnView && Sim.state.tutorialMode && typeof Sim.getActiveTutorialHighlightPins === 'function') {
       const viewingBack = camPos[2] < 0;
-      const pins = Sim.getActiveTutorialHighlightPins(viewingBack);
+      const pins = Sim.getActiveTutorialHighlightPins(viewingBack, showAllTut);
       const pulse = 1 + Math.sin(performance.now() * 0.006) * 0.16;
-      const zPad = viewingBack ? (-HALF_T - 0.35) : (HALF_T + 0.35);
+      const zPad = viewingBack ? (-HALF_T - 0.18) : (HALF_T + 0.18);
       const compact = pins.length > 12;
-      const TOP_SAFE = 60;
+      const TOP_SAFE = vis.traces ? 56 : 34;
       const BOT_SAFE = vpH - 42;
 
       // Project & cull strictly to pins currently visible inside the 3D viewport (zero off-screen pileup on top HUD!)
@@ -2781,8 +2873,14 @@
         visiblePins.push({ pin, p, rad, col: pin.hex || '#22d3ee' });
       });
 
-      // Draw all pulsing rings first (underneath labels)
+      // Draw contrasting dark halo + pulsing ring first (underneath labels)
       visiblePins.forEach(({ p, rad, col }) => {
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+        ctx.lineWidth = 4.6;
+        ctx.beginPath();
+        ctx.arc(p.sx, p.sy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+
         ctx.strokeStyle = col;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
@@ -2834,7 +2932,7 @@
             }
           }
           for (const other of visiblePins) {
-            if (boxHitsRing(bx, by, tw, bh, other.p.sx, other.p.sy, other.rad + 2)) {
+            if (boxHitsRing(bx, by, tw, bh, other.p.sx, other.p.sy, other.rad + 4)) {
               score += 450;
             }
           }
@@ -2923,6 +3021,7 @@
   function updateWireReadout(wire) {
     const el = document.getElementById('world3dWireReadout');
     if (!el) return;
+    el.classList.toggle('hidden', !getStageVisibility().traces);
     if (!wire) {
       el.textContent = '30AWG: Red=VCC · Black=GND · Yellow=DATA · White=6V · Purple=MODE · Blue=COLOR · Green=Series';
       return;
@@ -3286,14 +3385,17 @@
     worldState.targetZ += (worldState.goalTz - worldState.targetZ) * ease;
 
     const zoomEl = document.getElementById('world3dZoomReadout');
-    if (zoomEl) zoomEl.textContent = `Zoom: ${(124 / worldState.dist).toFixed(1)}×`;
+    if (zoomEl) zoomEl.textContent = `Zoom: ${(156 / worldState.dist).toFixed(1)}×`;
+
+    const unlit = getStageVisibility().unlitLeds;
+    const wireEl = document.getElementById('world3dWireReadout');
+    if (wireEl) wireEl.classList.toggle('hidden', !getStageVisibility().traces);
 
     if (worldState.sceneDirty) {
       rebuildScene();
     }
     updateCameraMatrices();
 
-    const unlit = getStageVisibility().unlitLeds;
     const activeLights = computeActiveLedLights(unlit);
     if (gl) {
       renderWebGL(unlit, activeLights);

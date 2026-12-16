@@ -267,8 +267,10 @@
     let zoom2dPct = 100;
     const apply2dZoom = (pct) => {
       zoom2dPct = Math.max(100, Math.min(240, pct));
+      const wrap = document.getElementById('stage2dWrap');
       const svg = document.getElementById('perfboardSvg');
       const valEl = document.getElementById('val2dZoom');
+      if (wrap) wrap.style.maxWidth = zoom2dPct > 100 ? '100%' : '';
       if (svg) svg.style.width = `${zoom2dPct}%`;
       if (valEl) valEl.textContent = `${zoom2dPct}%`;
     };

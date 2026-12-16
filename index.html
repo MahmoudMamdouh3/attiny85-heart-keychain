@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Heart Keychain Perfboard Simulator — Clean-Front &amp; Back-Socketed</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ff0f73'%3E%3Cpath d='M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'/%3E%3C/svg%3E" />
   <!-- Self-contained stylesheets (100% offline / file:// compatible, zero CDN dependency) -->
   <link rel="stylesheet" href="simulator/tailwind.css" />
   <link rel="stylesheet" href="simulator/styles.css" />
@@ -92,21 +93,21 @@
   <!-- ===================================================================== -->
   <!-- MAIN 2-COLUMN HARDWARE WORKBENCH                                      -->
   <!-- ===================================================================== -->
-  <main class="max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
+  <main class="max-w-[1400px] w-full mx-auto px-4 sm:px-6 py-3.5 grid grid-cols-1 lg:grid-cols-12 gap-5 flex-1 items-start">
 
     <!-- LEFT COLUMN (7/12): Perfboard Stage, Wire Layers & Inspector -->
-    <section class="lg:col-span-7 flex flex-col gap-4">
+    <section class="lg:col-span-7 flex flex-col gap-3">
 
       <!-- 30 AWG Insulated Wire Layers & Clearance Bar -->
-      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 shadow-lg">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold">30 AWG Insulated Back-Side Wires &amp; Clearance</span>
-            <span id="viewOrientationBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700">
-              Front · Clean Face (01 → 14)
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3 shadow-lg">
+        <div class="wire-bar-top flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold truncate">30 AWG Insulated Back-Side Wires &amp; Clearance</span>
+            <span id="viewOrientationBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-emerald-300 border border-slate-700 shrink-0 whitespace-nowrap">
+              Front · 01→14, A→T
             </span>
           </div>
-          <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none px-2 py-1 rounded-lg hover:bg-slate-800/80">
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none px-2 py-0.5 rounded-lg hover:bg-slate-800/80 shrink-0 whitespace-nowrap">
             <input id="toggleLedNumbers" type="checkbox" checked class="accent-pink-500 rounded cursor-pointer" />
             <span>Show LED Indices</span>
           </label>
@@ -159,8 +160,8 @@
       </div>
 
       <!-- Interactive 14x20 Portrait Perfboard SVG Stage -->
-      <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3 sm:p-5 shadow-2xl relative flex flex-col items-center justify-center overflow-hidden">
-        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-2 px-1">
+      <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-3 sm:p-3.5 shadow-2xl relative flex flex-col items-center justify-center overflow-hidden">
+        <div class="w-full flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 mb-1.5 px-1">
           <span>
             Click <strong class="text-purple-300">MODE (01R–04T)</strong> · <strong class="text-emerald-300">PWR (06S–08S)</strong> · <strong class="text-pink-300">COLOR (11R–14T)</strong>
           </span>
@@ -244,9 +245,10 @@
             <g id="layerKeychain"></g>
             <g id="layerPcbSubstrate"></g>
             <g id="layerHolesAndSilkscreen"></g>
-            <g id="layerBackPowerStage"></g>
+            <g id="layerKeychainFront" style="pointer-events: none;"></g>
             <g id="layerTracesBack"></g>
             <g id="layerBackComponents"></g>
+            <g id="layerBackPowerStage"></g>
             <g id="layerComponentsFront"></g>
             <g id="layerClearanceOverlay" style="pointer-events: none;"></g>
             <g id="layerLedGlows" style="pointer-events: none;"></g>
